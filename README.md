@@ -1,6 +1,6 @@
-# JobTrackr — Job Application Tracker
+# JobTracker — Job Application Tracker
 
-JobTrackr is a clean, responsive, client-side web application for tracking job applications from initial submission through interviews and offers. Built entirely with **HTML, CSS, vanilla JavaScript (ES6+), and Tailwind CSS (via CDN)**—with zero frameworks, zero build tools, and zero backend dependencies—it works immediately by double-clicking `index.html`.
+JobTracker is a clean, responsive, client-side web application for tracking job applications from initial submission through interviews and offers. Built entirely with **HTML, CSS, vanilla JavaScript (ES6+), and Tailwind CSS (via CDN)**—with zero frameworks, zero build tools, and zero backend dependencies—it works immediately by double-clicking `index.html`.
 
 ## Features
 
@@ -23,14 +23,14 @@ JobTrackr is a clean, responsive, client-side web application for tracking job a
 
 ## How to Run
 
-1. Download or clone the `jobtrackr` folder.
+1. Download or clone the `jobTracker` folder.
 2. Double-click `index.html` (or drag it into any modern web browser such as Chrome, Edge, Firefox, or Safari).
 3. No `npm install`, local server, or build step is required.
 
 ## Folder Structure
 
 ```text
-jobtrackr/
+jobTracker/
 ├── index.html          # Main markup, Tailwind CDN config, and modal templates
 ├── css/
 │   └── style.css       # Small custom animations and line-clamp helper

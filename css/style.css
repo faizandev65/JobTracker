@@ -1,5 +1,5 @@
 /*
-  Custom CSS for JobTrackr
+  Custom CSS for JobTracker
   Most styling is handled via Tailwind CSS utility classes in index.html and js/ui.js.
   This file only holds small animations, focus utilities, and scrollbar tweaks.
 */

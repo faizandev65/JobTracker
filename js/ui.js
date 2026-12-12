@@ -1,11 +1,11 @@
 /**
  * ui.js
  * Handles all DOM rendering, modal visibility, form error display, theme updates,
- * and toast notifications for JobTrackr.
+ * and toast notifications for JobTracker.
  * Keeping UI logic separate from storage and event wiring makes the code easier to maintain.
  */
 
-const JobTrackrUI = (() => {
+const JobTrackerUI = (() => {
   // Tailwind class mappings for each application status badge
   const STATUS_BADGE_CLASSES = {
     Applied:

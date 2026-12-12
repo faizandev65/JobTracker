@@ -1,6 +1,6 @@
 /**
  * app.js
- * Main application controller for JobTrackr.
+ * Main application controller for JobTracker.
  * Connects user interactions (events) with data persistence (storage.js) and DOM updates (ui.js).
  */
 
@@ -57,9 +57,9 @@
    * Called whenever jobs data or filter/sort settings change.
    */
   function renderApp() {
-    JobTrackrUI.renderStats(state.jobs);
+    JobTrackerUI.renderStats(state.jobs);
     const visibleJobs = getFilteredAndSortedJobs();
-    JobTrackrUI.renderJobs(visibleJobs, state.jobs.length);
+    JobTrackerUI.renderJobs(visibleJobs, state.jobs.length);
   }
 
   /**
@@ -123,22 +123,22 @@
     const errors = validateJobForm(formData);
 
     if (Object.keys(errors).length > 0) {
-      JobTrackrUI.showFormErrors(errors);
+      JobTrackerUI.showFormErrors(errors);
       return;
     }
 
     if (formData.id) {
-      JobTrackrStorage.updateJob(formData.id, formData);
-      state.jobs = JobTrackrStorage.getJobs();
+      JobTrackerStorage.updateJob(formData.id, formData);
+      state.jobs = JobTrackerStorage.getJobs();
       closeActiveModals();
       renderApp();
-      JobTrackrUI.showToast('Job updated');
+      JobTrackerUI.showToast('Job updated');
     } else {
-      JobTrackrStorage.addJob(formData);
-      state.jobs = JobTrackrStorage.getJobs();
+      JobTrackerStorage.addJob(formData);
+      state.jobs = JobTrackerStorage.getJobs();
       closeActiveModals();
       renderApp();
-      JobTrackrUI.showToast('Job added');
+      JobTrackerUI.showToast('Job added');
     }
   }
 
@@ -161,10 +161,10 @@
     state.lastFocusedElement = actionBtn;
 
     if (action === 'edit') {
-      JobTrackrUI.openJobModal(targetJob);
+      JobTrackerUI.openJobModal(targetJob);
     } else if (action === 'delete') {
       state.pendingDeleteId = id;
-      JobTrackrUI.openConfirmModal(targetJob);
+      JobTrackerUI.openConfirmModal(targetJob);
     }
   }
 
@@ -176,14 +176,14 @@
       return;
     }
 
-    const wasDeleted = JobTrackrStorage.deleteJob(state.pendingDeleteId);
+    const wasDeleted = JobTrackerStorage.deleteJob(state.pendingDeleteId);
     state.pendingDeleteId = null;
 
     if (wasDeleted) {
-      state.jobs = JobTrackrStorage.getJobs();
+      state.jobs = JobTrackerStorage.getJobs();
       closeActiveModals();
       renderApp();
-      JobTrackrUI.showToast('Job deleted', 'danger');
+      JobTrackerUI.showToast('Job deleted', 'danger');
     } else {
       closeActiveModals();
     }
@@ -193,8 +193,8 @@
    * Closes any open modal and restores keyboard focus to the trigger button.
    */
   function closeActiveModals() {
-    JobTrackrUI.closeJobModal();
-    JobTrackrUI.closeConfirmModal();
+    JobTrackerUI.closeJobModal();
+    JobTrackerUI.closeConfirmModal();
     state.pendingDeleteId = null;
 
     if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
@@ -225,25 +225,25 @@
     const today = new Date().toISOString().split('T')[0];
     const link = document.createElement('a');
     link.href = url;
-    link.download = `jobtrackr-export-${today}.json`;
+    link.download = `jobTracker-export-${today}.json`;
 
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
 
-    JobTrackrUI.showToast('Jobs exported as JSON');
+    JobTrackerUI.showToast('Jobs exported as JSON');
   }
 
   /**
    * Initializes the theme on page load from localStorage or the user's OS preference.
    */
   function initTheme() {
-    const savedTheme = JobTrackrStorage.getTheme();
+    const savedTheme = JobTrackerStorage.getTheme();
     const prefersDark =
       window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const activeTheme = savedTheme || (prefersDark ? 'dark' : 'light');
-    JobTrackrUI.applyTheme(activeTheme);
+    JobTrackerUI.applyTheme(activeTheme);
   }
 
   /**
@@ -252,8 +252,8 @@
   function handleThemeToggle() {
     const isCurrentlyDark = document.documentElement.classList.contains('dark');
     const nextTheme = isCurrentlyDark ? 'light' : 'dark';
-    JobTrackrUI.applyTheme(nextTheme);
-    JobTrackrStorage.saveTheme(nextTheme);
+    JobTrackerUI.applyTheme(nextTheme);
+    JobTrackerStorage.saveTheme(nextTheme);
   }
 
   /**
@@ -263,7 +263,7 @@
     // Navbar actions
     document.getElementById('add-job-btn').addEventListener('click', (event) => {
       state.lastFocusedElement = event.currentTarget;
-      JobTrackrUI.openJobModal(null);
+      JobTrackerUI.openJobModal(null);
     });
 
     document.getElementById('theme-toggle-btn').addEventListener('click', handleThemeToggle);
@@ -294,7 +294,7 @@
         resetFilters();
       } else {
         state.lastFocusedElement = event.currentTarget;
-        JobTrackrUI.openJobModal(null);
+        JobTrackerUI.openJobModal(null);
       }
     });
 
@@ -341,7 +341,7 @@
    */
   function init() {
     initTheme();
-    state.jobs = JobTrackrStorage.getJobs();
+    state.jobs = JobTrackerStorage.getJobs();
     bindEvents();
     renderApp();
   }
