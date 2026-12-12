@@ -1,0 +1,50 @@
+/*
+  Custom CSS for JobTrackr
+  Most styling is handled via Tailwind CSS utility classes in index.html and js/ui.js.
+  This file only holds small animations, focus utilities, and scrollbar tweaks.
+*/
+
+/* Smooth transition for theme switching */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Modal entrance animation */
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-panel-animate {
+  animation: modalFadeIn 0.18s ease-out forwards;
+}
+
+/* Toast entrance animation */
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.toast-animate {
+  animation: toastSlideIn 0.22s ease-out forwards;
+}
+
+/* Line clamp fallback for multi-line job notes */
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
