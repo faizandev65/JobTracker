@@ -48,6 +48,10 @@ const TrackrUI = (() => {
       title: 'Calendar & Reminders',
       subtitle: 'Upcoming interviews and follow-up schedule'
     },
+    analytics: {
+      title: 'Analytics',
+      subtitle: 'Application trends, pipeline conversion, and monthly performance'
+    },
     settings: {
       title: 'Settings',
       subtitle: 'Customize appearance and manage local data backups'
@@ -413,6 +417,7 @@ const TrackrUI = (() => {
     const appsSection = document.getElementById('applications-section');
     const kanbanView = document.getElementById('view-kanban');
     const calendarView = document.getElementById('view-calendar');
+    const analyticsView = document.getElementById('view-analytics');
     const settingsView = document.getElementById('view-settings');
 
     if (statsSection) {
@@ -432,6 +437,9 @@ const TrackrUI = (() => {
     }
     if (calendarView) {
       calendarView.classList.toggle('hidden', resolvedView !== 'calendar');
+    }
+    if (analyticsView) {
+      analyticsView.classList.toggle('hidden', resolvedView !== 'analytics');
     }
     if (settingsView) {
       settingsView.classList.toggle('hidden', resolvedView !== 'settings');
@@ -502,6 +510,166 @@ const TrackrUI = (() => {
     if (navBadge) {
       navBadge.textContent = total;
     }
+  }
+
+  const ANALYTICS_STATUSES = ['Applied', 'Interview', 'Offer', 'Rejected'];
+  const ANALYTICS_COLORS = { Applied: '#7185f5', Interview: '#e8aa48', Offer: '#32b785', Rejected: '#e46c82' };
+
+  function isoLocal(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
+  function isValidISODate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return false;
+    const date = new Date(`${value}T00:00:00`);
+    return Number.isFinite(date.getTime()) && isoLocal(date) === value;
+  }
+
+  function getAnalyticsBounds(jobs, range = {}) {
+    const today = isoLocal(new Date());
+    const dated = jobs.map((job) => job.dateApplied).filter(isValidISODate).sort();
+    let from = range.from;
+    const to = isValidISODate(range.to) ? range.to : today;
+    if (range.preset === 'all') from = dated[0] || to;
+    else if (!isValidISODate(from)) {
+      const days = Math.max(1, Number(range.preset) || 90);
+      const start = new Date(`${to}T00:00:00`);
+      start.setDate(start.getDate() - (days - 1));
+      from = isoLocal(start);
+    }
+    return { from, to };
+  }
+
+  function calculateAnalytics(jobs, range = {}) {
+    const all = Array.isArray(jobs) ? jobs : [];
+    const bounds = getAnalyticsBounds(all, range);
+    const inRange = all.filter((job) => {
+      if (!isValidISODate(job.dateApplied)) return range.preset === 'all';
+      return job.dateApplied >= bounds.from && job.dateApplied <= bounds.to;
+    });
+    const counts = Object.fromEntries(ANALYTICS_STATUSES.map((status) => [status, 0]));
+    inRange.forEach((job) => { if (counts[job.status] !== undefined) counts[job.status] += 1; });
+    const total = inRange.length;
+    const interviewProgress = counts.Interview + counts.Offer;
+    const rate = (n) => total ? Math.round((n / total) * 1000) / 10 : 0;
+    const datedJobs = inRange.filter((job) => isValidISODate(job.dateApplied));
+    const months = new Map();
+    datedJobs.forEach((job) => {
+      const key = job.dateApplied.slice(0, 7);
+      if (!months.has(key)) months.set(key, { month: key, total: 0, Applied: 0, Interview: 0, Offer: 0, Rejected: 0 });
+      const row = months.get(key);
+      row.total += 1;
+      if (row[job.status] !== undefined) row[job.status] += 1;
+    });
+
+    const startDate = new Date(`${bounds.from}T00:00:00`);
+    const endDate = new Date(`${bounds.to}T00:00:00`);
+    const weekly = [];
+    if (Number.isFinite(startDate.getTime()) && Number.isFinite(endDate.getTime()) && startDate <= endDate) {
+      const first = new Date(startDate);
+      first.setDate(first.getDate() - first.getDay());
+      const lastWeek = new Date(endDate);
+      lastWeek.setDate(lastWeek.getDate() - lastWeek.getDay());
+      while (first <= lastWeek) {
+        weekly.push({ start: isoLocal(first), count: 0 });
+        first.setDate(first.getDate() + 7);
+      }
+    }
+    const visibleWeeks = weekly.slice(-12);
+    datedJobs.forEach((job) => {
+      const date = new Date(`${job.dateApplied}T00:00:00`);
+      const weekStart = new Date(date);
+      weekStart.setDate(weekStart.getDate() - weekStart.getDay());
+      const bin = visibleWeeks.find((item) => item.start === isoLocal(weekStart));
+      if (bin) bin.count += 1;
+    });
+    const monthKeys = [];
+    if (Number.isFinite(startDate.getTime()) && Number.isFinite(endDate.getTime()) && startDate <= endDate) {
+      const cursor = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+      const lastMonth = new Date(endDate.getFullYear(), endDate.getMonth(), 1);
+      while (cursor <= lastMonth) {
+        monthKeys.push(`${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}`);
+        cursor.setMonth(cursor.getMonth() + 1);
+      }
+    }
+    const monthly = monthKeys.slice(-12).map((key) => months.get(key) || { month: key, total: 0, Applied: 0, Interview: 0, Offer: 0, Rejected: 0 });
+    return { bounds, jobs: inRange, total, counts, interviewProgress, interviewRate: rate(interviewProgress), offerRate: rate(counts.Offer), weekly: visibleWeeks, monthly, performance: monthly.slice().reverse() };
+  }
+
+  function renderAnalytics(jobs, range) {
+    const data = calculateAnalytics(jobs, range);
+    const kpis = document.getElementById('analytics-kpis');
+    if (!kpis) return data;
+    const preset = document.getElementById('analytics-range-preset');
+    const customRange = document.getElementById('analytics-custom-range');
+    if (preset && preset.value !== (range.preset || '90')) preset.value = range.preset || '90';
+    if (customRange) customRange.classList.toggle('hidden', range.preset !== 'custom');
+    if (range.preset === 'custom') {
+      const fromInput = document.getElementById('analytics-date-from');
+      const toInput = document.getElementById('analytics-date-to');
+      if (fromInput && !fromInput.value) fromInput.value = data.bounds.from;
+      if (toInput && !toInput.value) toInput.value = data.bounds.to;
+    } else {
+      const fromInput = document.getElementById('analytics-date-from');
+      const toInput = document.getElementById('analytics-date-to');
+      if (fromInput) fromInput.value = data.bounds.from;
+      if (toInput) toInput.value = data.bounds.to;
+    }
+    const cards = [
+      ['Applications', data.total, 'In selected date range', 'indigo'],
+      ['Interviews', data.counts.Interview, `${data.interviewProgress} reached interview or offer`, 'amber'],
+      ['Offers', data.counts.Offer, `${data.counts.Offer} of ${data.total} applications`, 'green'],
+      ['Rejections', data.counts.Rejected, 'Current status', 'rose'],
+      ['Interview conversion', `${data.interviewRate}%`, `${data.interviewProgress} of ${data.total} applications`, 'violet'],
+      ['Offer conversion', `${data.offerRate}%`, `${data.counts.Offer} of ${data.total} applications`, 'teal']
+    ];
+    kpis.innerHTML = cards.map(([label, value, detail, tone]) => `<article class="analytics-kpi analytics-kpi--${tone}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong><small>${escapeHtml(detail)}</small></article>`).join('');
+
+    const statusEl = document.getElementById('analytics-status-chart');
+    const nonzero = ANALYTICS_STATUSES.filter((status) => data.counts[status] > 0);
+    if (data.total === 0) {
+      const empty = '<div class="analytics-empty"><span aria-hidden="true">◌</span><strong>No applications in this range</strong><small>Add applications or expand the date range to see analytics.</small></div>';
+      statusEl.innerHTML = empty;
+      document.getElementById('analytics-weekly-chart').innerHTML = empty;
+      document.getElementById('analytics-monthly-chart').innerHTML = empty;
+      document.getElementById('analytics-performance').innerHTML = empty;
+      return data;
+    }
+    let offset = 0;
+    const segments = nonzero.map((status) => {
+      const percent = data.counts[status] / data.total * 100;
+      const segment = `<circle class="analytics-donut-segment" cx="60" cy="60" r="46" fill="none" stroke="${ANALYTICS_COLORS[status]}" stroke-width="14" stroke-dasharray="${percent} ${100 - percent}" stroke-dashoffset="-${offset}" pathLength="100"/>`;
+      offset += percent;
+      return segment;
+    }).join('');
+    statusEl.innerHTML = `<div class="analytics-donut-wrap"><svg viewBox="0 0 120 120" role="img" aria-label="Application status distribution">${segments}<text x="60" y="56" text-anchor="middle" class="analytics-donut-total">${data.total}</text><text x="60" y="72" text-anchor="middle" class="analytics-donut-label">TOTAL</text></svg></div><ul class="analytics-legend">${ANALYTICS_STATUSES.map((status) => `<li><span><i style="--legend-color:${ANALYTICS_COLORS[status]}"></i>${status}</span><strong>${data.counts[status]} <small>${Math.round(data.counts[status] / data.total * 100)}%</small></strong></li>`).join('')}</ul>`;
+
+    if (data.jobs.every((job) => !isValidISODate(job.dateApplied))) {
+      const noDates = '<div class="analytics-empty"><strong>Submission dates unavailable</strong><small>These saved applications still count toward totals, but need a valid application date to appear in trend charts.</small></div>';
+      document.getElementById('analytics-weekly-chart').innerHTML = noDates;
+      document.getElementById('analytics-monthly-chart').innerHTML = noDates;
+      document.getElementById('analytics-performance').innerHTML = noDates;
+      return data;
+    }
+
+    const weekData = data.weekly;
+    const width = 620; const height = 220; const padX = 32; const padY = 22;
+    const maxWeek = Math.max(1, ...weekData.map((item) => item.count));
+    const points = weekData.map((item, index) => {
+      const x = weekData.length < 2 ? width / 2 : padX + index * (width - padX * 2) / (weekData.length - 1);
+      const y = height - padY - item.count / maxWeek * (height - padY * 2);
+      return { ...item, x, y };
+    });
+    const labels = points.filter((_, index) => index === 0 || index === points.length - 1 || index % Math.ceil(points.length / 4) === 0);
+    document.getElementById('analytics-weekly-chart').innerHTML = `<svg class="analytics-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Weekly application trend"><defs><linearGradient id="analytics-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#7169e8" stop-opacity=".25"/><stop offset="1" stop-color="#7169e8" stop-opacity="0"/></linearGradient></defs>${[0,1,2,3].map((line)=>`<line class="analytics-gridline" x1="${padX}" x2="${width-padX}" y1="${padY+line*(height-padY*2)/3}" y2="${padY+line*(height-padY*2)/3}"/>`).join('')}<polygon points="${points.map((p)=>`${p.x},${p.y}`).join(' ')} ${points.length ? `${points[points.length-1].x},${height-padY} ${points[0].x},${height-padY}` : ''}" fill="url(#analytics-area)"/><polyline points="${points.map((p)=>`${p.x},${p.y}`).join(' ')}" fill="none" stroke="#7169e8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>${points.map((p)=>`<circle cx="${p.x}" cy="${p.y}" r="4" fill="#7169e8"><title>${p.start}: ${p.count} applications</title></circle>`).join('')}${labels.map((p)=>`<text class="analytics-axis-label" x="${p.x}" y="${height-3}" text-anchor="middle">${escapeHtml(p.start.slice(5))}</text>`).join('')}</svg>`;
+
+    const monthData = data.monthly;
+    const barWidth = Math.max(12, Math.min(34, 420 / Math.max(monthData.length, 1)));
+    const barGap = (width - padX * 2 - barWidth * monthData.length) / Math.max(monthData.length, 1);
+    const maxMonth = Math.max(1, ...monthData.map((item) => item.total));
+    document.getElementById('analytics-monthly-chart').innerHTML = `<svg class="analytics-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Monthly applications">${[0,1,2,3].map((line)=>`<line class="analytics-gridline" x1="${padX}" x2="${width-padX}" y1="${padY+line*(height-padY*2)/3}" y2="${padY+line*(height-padY*2)/3}"/>`).join('')}${monthData.map((item,index)=>{const x=padX+index*(barWidth+barGap);const barHeight=item.total/maxMonth*(height-padY*2);return `<rect class="analytics-bar" x="${x}" y="${height-padY-barHeight}" width="${barWidth}" height="${barHeight}" rx="5"><title>${item.month}: ${item.total} applications</title></rect>${monthData.length<=6||index%2===0||index===monthData.length-1?`<text class="analytics-axis-label" x="${x+barWidth/2}" y="${height-3}" text-anchor="middle">${escapeHtml(item.month.slice(2))}</text>`:''}`;}).join('')}</svg>`;
+    document.getElementById('analytics-performance').innerHTML = `<table class="analytics-table"><thead><tr><th>Month</th><th>Total</th><th>Applied</th><th>Interview</th><th>Offer</th><th>Rejected</th></tr></thead><tbody>${data.performance.map((row)=>`<tr><th>${new Intl.DateTimeFormat(undefined,{month:'short',year:'numeric'}).format(new Date(`${row.month}-01T00:00:00`))}</th><td>${row.total}</td><td>${row.Applied}</td><td>${row.Interview}</td><td>${row.Offer}</td><td>${row.Rejected}</td></tr>`).join('')}</tbody></table>`;
+    return data;
   }
 
   /**
@@ -1019,6 +1187,8 @@ const TrackrUI = (() => {
     renderKanban,
     renderCalendar,
     renderUpcomingEvents,
+    renderAnalytics,
+    calculateAnalytics,
     openCalendarEventModal,
     closeCalendarEventModal,
     updateCalendarEventApplicationSummary,

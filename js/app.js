@@ -12,6 +12,7 @@
     searchQuery: '',
     statusFilter: 'All',
     sortBy: 'newest',
+    analyticsRange: { preset: '90', from: '', to: '' },
     calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     pendingDeleteId: null,
     pendingDeleteEvent: null,
@@ -67,6 +68,7 @@
     TrackrUI.renderKanban(state.jobs);
     TrackrUI.renderCalendar(state.jobs, state.calendarMonth);
     TrackrUI.renderUpcomingEvents(state.jobs);
+    TrackrUI.renderAnalytics(state.jobs, state.analyticsRange);
   }
 
   function getActiveViewHeading() {
@@ -75,6 +77,7 @@
       applications: 'jobs-heading',
       kanban: 'kanban-view-heading',
       calendar: 'calendar-view-heading',
+      analytics: 'analytics-heading',
       settings: 'settings-view-heading'
     };
     const heading = document.getElementById(headingIds[state.activeView] || 'topbar-title');
@@ -590,6 +593,33 @@
     });
 
     document.getElementById('calendar-event-form').addEventListener('submit', handleCalendarEventSubmit);
+
+    const analyticsPreset = document.getElementById('analytics-range-preset');
+    analyticsPreset.addEventListener('change', (event) => {
+      state.analyticsRange = { preset: event.target.value, from: '', to: '' };
+      document.getElementById('analytics-range-error').classList.add('hidden');
+      renderApp();
+    });
+    ['analytics-date-from', 'analytics-date-to'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', () => {
+        analyticsPreset.value = 'custom';
+        state.analyticsRange.preset = 'custom';
+        document.getElementById('analytics-custom-range').classList.remove('hidden');
+      });
+    });
+    document.getElementById('analytics-apply-range').addEventListener('click', () => {
+      const from = document.getElementById('analytics-date-from').value;
+      const to = document.getElementById('analytics-date-to').value;
+      const error = document.getElementById('analytics-range-error');
+      if (!from || !to || from > to) {
+        error.textContent = 'Choose a valid start and end date.';
+        error.classList.remove('hidden');
+        return;
+      }
+      state.analyticsRange = { preset: 'custom', from, to };
+      error.classList.add('hidden');
+      renderApp();
+    });
     document.getElementById('calendar-event-job').addEventListener('change', (event) => {
       TrackrUI.updateCalendarEventApplicationSummary(state.jobs, event.target.value);
     });

@@ -49,10 +49,10 @@
       };
     </script>
 
-    <link rel="stylesheet" href="css/style.css?v=6" />
+    <link rel="stylesheet" href="css/style.css?v=7" />
     <script src="js/storage.js?v=6" defer></script>
-    <script src="js/ui.js?v=6" defer></script>
-    <script src="js/app.js?v=6" defer></script>
+    <script src="js/ui.js?v=7" defer></script>
+    <script src="js/app.js?v=7" defer></script>
   </head>
 
   <body
@@ -248,6 +248,13 @@
               <path d="M16 18h.01" />
             </svg>
             <span>Calendar &amp; Reminders</span>
+          </button>
+
+          <button type="button" data-view="analytics" class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-5 5"/><path d="M15 9h4v4"/>
+            </svg>
+            <span>Analytics</span>
           </button>
 
           <p
@@ -882,6 +889,54 @@
               </div>
               <div id="calendar-upcoming-list" class="calendar-upcoming-list"></div>
             </aside>
+          </div>
+        </section>
+
+        <!-- Analytics uses the existing application records and submission dates. -->
+        <section id="view-analytics" class="hidden analytics-page" aria-labelledby="analytics-heading">
+          <div class="analytics-heading">
+            <div>
+              <p class="analytics-eyebrow">Your job search, in focus</p>
+              <h2 id="analytics-heading" tabindex="-1">Analytics</h2>
+              <p>Understand your pipeline and application momentum.</p>
+            </div>
+            <div class="analytics-range" aria-label="Analytics date range">
+              <label class="sr-only" for="analytics-range-preset">Date range</label>
+              <select id="analytics-range-preset">
+                <option value="30">Last 30 days</option>
+                <option value="90" selected>Last 90 days</option>
+                <option value="180">Last 6 months</option>
+                <option value="365">Last 12 months</option>
+                <option value="all">All time</option>
+                <option value="custom">Custom range</option>
+              </select>
+              <div id="analytics-custom-range" class="analytics-custom-range hidden">
+                <label><span>From</span><input id="analytics-date-from" type="date" /></label>
+                <label><span>To</span><input id="analytics-date-to" type="date" /></label>
+                <button id="analytics-apply-range" type="button">Apply</button>
+              </div>
+            </div>
+          </div>
+          <p id="analytics-range-error" class="analytics-range-error hidden" role="alert"></p>
+          <div class="analytics-kpis" id="analytics-kpis" aria-live="polite"></div>
+          <p class="analytics-method-note">Conversion rates reflect each application’s current status. The project does not store historical stage changes, so past interview or offer progress cannot be reconstructed.</p>
+          <div class="analytics-grid">
+            <article class="analytics-panel analytics-panel--distribution">
+              <div class="analytics-panel-heading"><div><h3>Status distribution</h3><p>Current stages in this date range</p></div></div>
+              <div id="analytics-status-chart" class="analytics-status-chart"></div>
+            </article>
+            <article class="analytics-panel analytics-panel--weekly">
+              <div class="analytics-panel-heading"><div><h3>Weekly applications</h3><p>Applications submitted by week</p></div></div>
+              <div id="analytics-weekly-chart" class="analytics-chart"></div>
+            </article>
+            <article class="analytics-panel analytics-panel--monthly">
+              <div class="analytics-panel-heading"><div><h3>Monthly applications</h3><p>Submission volume over time</p></div></div>
+              <div id="analytics-monthly-chart" class="analytics-chart"></div>
+            </article>
+            <article class="analytics-panel analytics-panel--performance">
+              <div class="analytics-panel-heading"><div><h3>Monthly performance</h3><p>Applications grouped by submission month and current status</p></div></div>
+              <div id="analytics-performance" class="analytics-table-wrap"></div>
+            </article>
           </div>
         </section>
 
