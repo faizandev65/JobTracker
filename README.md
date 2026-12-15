@@ -1,10 +1,10 @@
-# JobTracker — Job Application Tracker
+# JobTracker
 
-JobTracker is a clean, responsive, client-side web application for tracking job applications from initial submission through interviews and offers. Built entirely with **HTML, CSS, vanilla JavaScript (ES6+), and Tailwind CSS (via CDN)**—with zero frameworks, zero build tools, and zero backend dependencies—it works immediately by double-clicking `index.html`.
+JobTracker is a clean, responsive, client-side SaaS-style web application for tracking job applications from initial submission through interviews and offers. Built entirely with **HTML, CSS, vanilla JavaScript (ES6+), and Tailwind CSS (via CDN)**—with zero frameworks, zero build tools, and zero backend dependencies—it works immediately by double-clicking `index.html`.
 
 ## Features
 
-- **Responsive Layout**: Sticky navigation bar with quick actions and a responsive card grid that adapts cleanly across mobile, tablet, and desktop screens.
+- **SaaS Layout & Navigation**: Fixed desktop sidebar and slide-over mobile/tablet drawer with view switching (`Dashboard`, `Applications`, `Kanban Board`, `Calendar & Reminders`, `Settings`), sticky top navbar, and Lucide icons.
 - **Live Dashboard Stats**: Real-time summary cards for **Total Applications**, **Interviews**, **Offers**, **Rejected**, and **Success Rate (%)** (`offers / total * 100`).
 - **Add & Edit Modal**: A single reusable modal for creating and editing applications (`Company`, `Role`, `Location`, `Salary`, `Job Link`, `Date Applied`, `Status`, `Notes`) with inline validation errors.
 - **Custom Delete Confirmation**: Safe deletion flow using an accessible custom confirmation dialog instead of browser `alert()`/`confirm()`.
@@ -23,14 +23,14 @@ JobTracker is a clean, responsive, client-side web application for tracking job 
 
 ## How to Run
 
-1. Download or clone the `jobTracker` folder.
+1. Download or clone the `jobtrackr` folder.
 2. Double-click `index.html` (or drag it into any modern web browser such as Chrome, Edge, Firefox, or Safari).
 3. No `npm install`, local server, or build step is required.
 
 ## Folder Structure
 
 ```text
-jobTracker/
+jobtrackr/
 ├── index.html          # Main markup, Tailwind CDN config, and modal templates
 ├── css/
 │   └── style.css       # Small custom animations and line-clamp helper

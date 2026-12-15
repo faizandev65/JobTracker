@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tracker — Job Application Tracker</title>
+    <title>JobTracker — Application Tracker</title>
     <meta
       name="description"
-      content="Track your job applications, interview pipeline, and offer success rate cleanly in one place."
+      content="JobTracker helps you manage job applications, interviews, offers, and pipeline analytics cleanly in one place."
     />
 
-    <!-- Apply saved theme early to prevent a flash of light mode on reload -->
+    <!-- Apply saved theme early to prevent a flash of light mode on reload (preserves existing key) -->
     <script>
       (function () {
         try {
-          var savedTheme = localStorage.getItem('jobTracker_theme_v1');
+          var savedTheme = localStorage.getItem('jobtrackr_theme_v1');
           var prefersDark =
             window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
@@ -49,340 +49,910 @@
       };
     </script>
 
-    <link rel="stylesheet" href="css/style.css" />
-    <script src="js/storage.js" defer></script>
-    <script src="js/ui.js" defer></script>
-    <script src="js/app.js" defer></script>
+    <link rel="stylesheet" href="css/style.css?v=5" />
+    <script src="js/storage.js?v=3" defer></script>
+    <script src="js/ui.js?v=5" defer></script>
+    <script src="js/app.js?v=5" defer></script>
   </head>
 
   <body
     class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased transition-colors duration-200"
   >
-    <!-- Sticky Top Navbar -->
-    <header
-      class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800"
-    >
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-        <!-- Brand Logo -->
-        <a
-          href="#top"
-          class="inline-flex items-center gap-2.5 font-bold text-xl tracking-tight text-slate-900 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-lg px-1"
-        >
-          <span
-            class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-indigo-600 text-white shadow-sm"
-            aria-hidden="true"
-          >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2"
-                d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              />
-            </svg>
-          </span>
-          <span>Job<span class="text-indigo-600 dark:text-indigo-400">Tracker</span></span>
-        </a>
+    <!-- Mobile Sidebar Backdrop -->
+    <div
+      id="sidebar-backdrop"
+      class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-sm lg:hidden transition-opacity"
+      aria-hidden="true"
+    ></div>
 
-        <!-- Navbar Action Controls -->
-        <div class="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            id="theme-toggle-btn"
-            aria-label="Toggle dark mode"
-            aria-pressed="false"
-            title="Toggle dark mode"
-            class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+    <!-- SaaS Sidebar Navigation (Fixed on Desktop, Slide-over Drawer on Mobile/Tablet) -->
+    <aside
+      id="sidebar"
+      aria-label="Primary navigation"
+      class="fixed inset-y-0 left-0 z-50 w-64 -translate-x-full lg:translate-x-0 bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 flex flex-col justify-between transition-transform duration-200 ease-out"
+    >
+      <div>
+        <!-- Sidebar Brand Header -->
+        <div
+          class="h-16 px-5 flex items-center justify-between border-b border-slate-200/80 dark:border-slate-800"
+        >
+          <a
+            href="#top"
+            data-nav-brand="true"
+            class="inline-flex items-center gap-2.5 font-bold text-xl tracking-tight text-slate-900 dark:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded-lg px-1"
           >
-            <!-- Sun Icon (shown in dark mode) -->
-            <svg
-              id="theme-icon-sun"
-              class="w-5 h-5 hidden"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+            <span
+              class="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm"
               aria-hidden="true"
             >
-              <path
+              <!-- Lucide: briefcase -->
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
                 stroke-linecap="round"
                 stroke-linejoin="round"
-                stroke-width="1.8"
-                d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"
-              />
-            </svg>
-            <!-- Moon Icon (shown in light mode) -->
+                viewBox="0 0 24 24"
+              >
+                <path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
+                <rect width="20" height="14" x="2" y="6" rx="2" />
+              </svg>
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span>JobTracker</span>
+              <span
+                class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300"
+              >
+                Pro
+              </span>
+            </span>
+          </a>
+
+          <button
+            type="button"
+            id="close-sidebar-btn"
+            aria-label="Close navigation menu"
+            class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <!-- Lucide: x -->
             <svg
-              id="theme-icon-moon"
               class="w-5 h-5"
               fill="none"
               stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
               viewBox="0 0 24 24"
               aria-hidden="true"
             >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="1.8"
-                d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"
-              />
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
             </svg>
           </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav id="sidebar-nav" class="p-3 space-y-1">
+          <p
+            class="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+          >
+            Workspace
+          </p>
 
           <button
             type="button"
-            id="export-json-btn"
-            aria-label="Export jobs data as JSON"
-            title="Export data as JSON"
-            class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            data-view="dashboard"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
+            <!-- Lucide: layout-dashboard -->
             <svg
               class="w-4 h-4 shrink-0"
               fill="none"
               stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
               viewBox="0 0 24 24"
               aria-hidden="true"
             >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="1.8"
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-              />
+              <rect width="7" height="9" x="3" y="3" rx="1" />
+              <rect width="7" height="5" x="14" y="3" rx="1" />
+              <rect width="7" height="9" x="14" y="12" rx="1" />
+              <rect width="7" height="5" x="3" y="16" rx="1" />
             </svg>
-            <span class="hidden sm:inline">Export JSON</span>
+            <span>Dashboard</span>
           </button>
 
           <button
             type="button"
-            id="add-job-btn"
-            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold shadow-sm hover:shadow transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            data-view="applications"
+            class="nav-item w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
+            <span class="flex items-center gap-3">
+              <!-- Lucide: file-text -->
+              <svg
+                class="w-4 h-4 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+                <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+                <path d="M10 9H8" />
+                <path d="M16 13H8" />
+                <path d="M16 17H8" />
+              </svg>
+              <span>Applications</span>
+            </span>
+            <span
+              id="nav-jobs-badge"
+              class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+            >
+              0
+            </span>
+          </button>
+
+          <button
+            type="button"
+            data-view="kanban"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <!-- Lucide: columns-3 -->
             <svg
               class="w-4 h-4 shrink-0"
               fill="none"
               stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <rect width="18" height="18" x="3" y="3" rx="2" />
+              <path d="M9 3v18" />
+              <path d="M15 3v18" />
+            </svg>
+            <span>Kanban Board</span>
+          </button>
+
+          <button
+            type="button"
+            data-view="calendar"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <!-- Lucide: calendar-days -->
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path d="M8 2v4" />
+              <path d="M16 2v4" />
+              <rect width="18" height="18" x="3" y="4" rx="2" />
+              <path d="M3 10h18" />
+              <path d="M8 14h.01" />
+              <path d="M12 14h.01" />
+              <path d="M16 14h.01" />
+              <path d="M8 18h.01" />
+              <path d="M12 18h.01" />
+              <path d="M16 18h.01" />
+            </svg>
+            <span>Calendar &amp; Reminders</span>
+          </button>
+
+          <p
+            class="px-3 pt-4 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500"
+          >
+            Preferences
+          </p>
+
+          <button
+            type="button"
+            data-view="settings"
+            class="nav-item w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          >
+            <!-- Lucide: settings -->
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
               viewBox="0 0 24 24"
               aria-hidden="true"
             >
               <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="2.2"
-                d="M12 4v16m8-8H4"
+                d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
               />
+              <circle cx="12" cy="12" r="3" />
             </svg>
-            <span>Add Job</span>
+            <span>Settings</span>
           </button>
+        </nav>
+      </div>
+
+      <!-- Sidebar Footer: Local Storage Workspace Status -->
+      <div class="p-4 border-t border-slate-200/80 dark:border-slate-800">
+        <div
+          class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 p-3 flex items-center gap-3"
+        >
+          <span
+            class="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
+            aria-hidden="true"
+          >
+            <!-- Lucide: hard-drive -->
+            <svg
+              class="w-4 h-4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              viewBox="0 0 24 24"
+            >
+              <line x1="22" x2="2" y1="12" y2="12" />
+              <path
+                d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
+              />
+              <line x1="6" x2="6.01" y1="16" y2="16" />
+              <line x1="10" x2="10.01" y1="16" y2="16" />
+            </svg>
+          </span>
+          <div class="min-w-0">
+            <p class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">
+              Local Workspace
+            </p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              Saved in browser storage
+            </p>
+          </div>
         </div>
       </div>
-    </header>
+    </aside>
 
-    <!-- Main Content -->
-    <main id="top" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-      <!-- Dashboard Stats Section -->
-      <section aria-labelledby="stats-heading">
-        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
-          <div>
-            <h1 id="stats-heading" class="text-2xl font-bold text-slate-900 dark:text-white">
-              Application Overview
-            </h1>
-            <p class="text-sm text-slate-500 dark:text-slate-400">
-              Live summary of your job search pipeline stored locally in your browser.
-            </p>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          <!-- Total Applications -->
-          <div
-            class="bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Total Applications
-              </p>
-              <span class="w-2.5 h-2.5 rounded-full bg-indigo-500" aria-hidden="true"></span>
-            </div>
-            <p id="stat-total" class="mt-2 text-3xl font-bold text-slate-900 dark:text-white">0</p>
-          </div>
-
-          <!-- Interviews -->
-          <div
-            class="bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Interviews
-              </p>
-              <span class="w-2.5 h-2.5 rounded-full bg-amber-400" aria-hidden="true"></span>
-            </div>
-            <p id="stat-interviews" class="mt-2 text-3xl font-bold text-amber-600 dark:text-amber-400">
-              0
-            </p>
-          </div>
-
-          <!-- Offers -->
-          <div
-            class="bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Offers
-              </p>
-              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            </div>
-            <p id="stat-offers" class="mt-2 text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-              0
-            </p>
-          </div>
-
-          <!-- Rejected -->
-          <div
-            class="bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Rejected
-              </p>
-              <span class="w-2.5 h-2.5 rounded-full bg-rose-500" aria-hidden="true"></span>
-            </div>
-            <p id="stat-rejected" class="mt-2 text-3xl font-bold text-rose-600 dark:text-rose-400">
-              0
-            </p>
-          </div>
-
-          <!-- Success Rate -->
-          <div
-            class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow"
-          >
-            <div class="flex items-center justify-between">
-              <p class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Success Rate
-              </p>
-              <span class="w-2.5 h-2.5 rounded-full bg-teal-500" aria-hidden="true"></span>
-            </div>
-            <p id="stat-success-rate" class="mt-2 text-3xl font-bold text-slate-900 dark:text-white">
-              0%
-            </p>
-          </div>
-        </div>
-      </section>
-
-      <!-- Search, Filter & Sort Toolbar -->
-      <section aria-label="Search, filter, and sort applications">
+    <!-- Main App Column (offset by sidebar width on desktop) -->
+    <div class="lg:pl-64 flex flex-col min-h-screen">
+      <!-- Sticky Responsive Top Navbar -->
+      <header
+        class="sticky top-0 z-30 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800"
+      >
         <div
-          class="bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-4 shadow-sm"
+          class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3"
         >
-          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
-            <!-- Search Input -->
-            <div class="md:col-span-6">
-              <label for="search-input" class="sr-only">Search by company or role</label>
-              <div class="relative">
-                <svg
-                  class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+          <!-- Left: Mobile Drawer Trigger + Active View Title -->
+          <div class="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              id="mobile-menu-btn"
+              aria-label="Open navigation menu"
+              aria-expanded="false"
+              aria-controls="sidebar"
+              class="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              <!-- Lucide: menu -->
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <line x1="4" x2="20" y1="12" y2="12" />
+                <line x1="4" x2="20" y1="6" y2="6" />
+                <line x1="4" x2="20" y1="18" y2="18" />
+              </svg>
+            </button>
+
+            <div class="min-w-0">
+              <h1
+                id="topbar-title"
+                class="text-base sm:text-lg font-bold text-slate-900 dark:text-white truncate"
+              >
+                Dashboard
+              </h1>
+              <p
+                id="topbar-subtitle"
+                class="hidden sm:block text-xs text-slate-500 dark:text-slate-400 truncate"
+              >
+                JobTracker job search pipeline &amp; application overview
+              </p>
+            </div>
+          </div>
+
+          <!-- Right: Topbar Utility & Primary Actions -->
+          <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            <button
+              type="button"
+              id="theme-toggle-btn"
+              aria-label="Toggle dark mode"
+              aria-pressed="false"
+              title="Toggle dark mode"
+              class="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              <!-- Lucide: sun (shown in dark mode) -->
+              <svg
+                id="theme-icon-sun"
+                class="w-5 h-5 hidden"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2" />
+                <path d="M12 20v2" />
+                <path d="m4.93 4.93 1.41 1.41" />
+                <path d="m17.66 17.66 1.41 1.41" />
+                <path d="M2 12h2" />
+                <path d="M20 12h2" />
+                <path d="m6.34 17.66-1.41 1.41" />
+                <path d="m19.07 4.93-1.41 1.41" />
+              </svg>
+              <!-- Lucide: moon (shown in light mode) -->
+              <svg
+                id="theme-icon-moon"
+                class="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="export-json-btn"
+              aria-label="Export jobs data as JSON"
+              title="Export data as JSON"
+              class="inline-flex items-center gap-2 px-3 sm:px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              <!-- Lucide: download -->
+              <svg
+                class="w-4 h-4 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" x2="12" y1="15" y2="3" />
+              </svg>
+              <span class="hidden sm:inline">Export JSON</span>
+            </button>
+
+            <button
+              type="button"
+              id="add-job-btn"
+              class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-sm font-semibold shadow-sm hover:shadow transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            >
+              <!-- Lucide: plus -->
+              <svg
+                class="w-4 h-4 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M5 12h14" />
+                <path d="M12 5v14" />
+              </svg>
+              <span>Add Job</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Workspace Content -->
+      <main id="top" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
+        <!-- Dashboard KPI Stats Section (Visible on Dashboard view) -->
+        <section id="stats-section" aria-labelledby="stats-heading">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
+            <div>
+              <h2 id="stats-heading" class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                Application Overview
+              </h2>
+              <p class="text-sm text-slate-500 dark:text-slate-400">
+                Real-time metrics across your active job search pipeline.
+              </p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <!-- Total Applications -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-500/40 transition-all"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                >
+                  Total Applied
+                </p>
+                <span
+                  class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0"
                   aria-hidden="true"
                 >
-                  <path
+                  <!-- Lucide: layers -->
+                  <svg
+                    class="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
                     stroke-linecap="round"
                     stroke-linejoin="round"
-                    stroke-width="1.8"
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z" />
+                    <path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65" />
+                    <path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65" />
+                  </svg>
+                </span>
+              </div>
+              <p id="stat-total" class="mt-3 text-3xl font-bold text-slate-900 dark:text-white">0</p>
+            </div>
+
+            <!-- Interviews -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-amber-200 dark:hover:border-amber-500/40 transition-all"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                >
+                  Interviews
+                </p>
+                <span
+                  class="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <!-- Lucide: users -->
+                  <svg
+                    class="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </span>
+              </div>
+              <p
+                id="stat-interviews"
+                class="mt-3 text-3xl font-bold text-amber-600 dark:text-amber-400"
+              >
+                0
+              </p>
+            </div>
+
+            <!-- Offers -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-emerald-200 dark:hover:border-emerald-500/40 transition-all"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                >
+                  Offers
+                </p>
+                <span
+                  class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <!-- Lucide: award -->
+                  <svg
+                    class="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    viewBox="0 0 24 24"
+                  >
+                    <path d="m15.477 12.89 1.515 8.526a.5.5 0 0 1-.81.47l-3.58-2.687a1 1 0 0 0-1.197 0l-3.586 2.686a.5.5 0 0 1-.81-.469l1.514-8.526" />
+                    <circle cx="12" cy="8" r="6" />
+                  </svg>
+                </span>
+              </div>
+              <p
+                id="stat-offers"
+                class="mt-3 text-3xl font-bold text-emerald-600 dark:text-emerald-400"
+              >
+                0
+              </p>
+            </div>
+
+            <!-- Rejected -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-rose-200 dark:hover:border-rose-500/40 transition-all"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                >
+                  Rejected
+                </p>
+                <span
+                  class="w-8 h-8 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <!-- Lucide: x-circle -->
+                  <svg
+                    class="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    viewBox="0 0 24 24"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="m15 9-6 6" />
+                    <path d="m9 9 6 6" />
+                  </svg>
+                </span>
+              </div>
+              <p id="stat-rejected" class="mt-3 text-3xl font-bold text-rose-600 dark:text-rose-400">
+                0
+              </p>
+            </div>
+
+            <!-- Success Rate -->
+            <div
+              class="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-teal-200 dark:hover:border-teal-500/40 transition-all"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <p
+                  class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                >
+                  Success Rate
+                </p>
+                <span
+                  class="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <!-- Lucide: trending-up -->
+                  <svg
+                    class="w-4 h-4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    viewBox="0 0 24 24"
+                  >
+                    <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                    <polyline points="16 7 22 7 22 13" />
+                  </svg>
+                </span>
+              </div>
+              <p
+                id="stat-success-rate"
+                class="mt-3 text-3xl font-bold text-slate-900 dark:text-white"
+              >
+                0%
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Applications Toolbar + Cards Grid (Visible on Dashboard and Applications views) -->
+        <section id="applications-section" aria-labelledby="jobs-heading" class="space-y-5">
+          <!-- Search, Filter & Sort Toolbar -->
+          <div
+            class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-4 shadow-sm"
+          >
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+              <!-- Search Input -->
+              <div class="md:col-span-6">
+                <label for="search-input" class="sr-only">Search by company or role</label>
+                <div class="relative">
+                  <!-- Lucide: search -->
+                  <svg
+                    class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <path d="m21 21-4.3-4.3" />
+                  </svg>
+                  <input
+                    type="search"
+                    id="search-input"
+                    placeholder="Search by company or role..."
+                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                   />
-                </svg>
-                <input
-                  type="search"
-                  id="search-input"
-                  placeholder="Search by company or role..."
-                  class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-                />
+                </div>
+              </div>
+
+              <!-- Status Filter Dropdown -->
+              <div class="md:col-span-3">
+                <label for="status-filter" class="sr-only">Filter by application status</label>
+                <select
+                  id="status-filter"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="Applied">Applied</option>
+                  <option value="Interview">Interview</option>
+                  <option value="Offer">Offer</option>
+                  <option value="Rejected">Rejected</option>
+                </select>
+              </div>
+
+              <!-- Sort Dropdown -->
+              <div class="md:col-span-3">
+                <label for="sort-select" class="sr-only">Sort applications</label>
+                <select
+                  id="sort-select"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                >
+                  <option value="newest">Sort: Newest first</option>
+                  <option value="oldest">Sort: Oldest first</option>
+                  <option value="company">Sort: Company A–Z</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Section Header + Live Count -->
+          <div class="flex items-center justify-between">
+            <h2 id="jobs-heading" class="text-lg font-semibold text-slate-900 dark:text-white">
+              Your Applications
+            </h2>
+            <p id="results-count" class="text-sm text-slate-500 dark:text-slate-400">Loading...</p>
+          </div>
+
+          <!-- Job Cards Grid (populated dynamically by js/ui.js) -->
+          <div id="job-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+
+          <!-- Empty State -->
+          <div
+            id="empty-state"
+            class="hidden bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-10 text-center"
+          >
+            <div
+              class="mx-auto w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4"
+              aria-hidden="true"
+            >
+              <!-- Lucide: clipboard-check -->
+              <svg
+                class="w-7 h-7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+              >
+                <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                <path d="m9 14 2 2 4-4" />
+              </svg>
+            </div>
+            <h3 id="empty-state-title" class="text-lg font-semibold text-slate-900 dark:text-white">
+              No job applications yet
+            </h3>
+            <p
+              id="empty-state-message"
+              class="mt-1.5 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto"
+            >
+              Start organizing your job search by adding your first application.
+            </p>
+            <button
+              type="button"
+              id="empty-state-action"
+              class="mt-5 inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            >
+              Add Your First Job
+            </button>
+          </div>
+        </section>
+
+        <!-- Functional Application Kanban Board -->
+        <section id="view-kanban" class="hidden space-y-5" aria-labelledby="kanban-view-heading">
+          <div class="kanban-page-heading">
+            <div>
+              <p class="kanban-eyebrow">Your job search</p>
+              <h2 id="kanban-view-heading">Application pipeline</h2>
+              <p class="kanban-page-description">
+                Drag an application to another stage, or use its status menu.
+              </p>
+            </div>
+            <button
+              type="button"
+              data-open-add-modal="true"
+              class="kanban-add-button"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              <span>Add application</span>
+            </button>
+          </div>
+          <div
+            id="kanban-board"
+            class="kanban-board"
+            aria-label="Applications by status"
+          ></div>
+        </section>
+
+        <!-- Calendar & Reminders View Container (Expanded in upcoming phase) -->
+        <section id="view-calendar" class="hidden" aria-labelledby="calendar-view-heading">
+          <div
+            class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-8 sm:p-10 text-center shadow-sm"
+          >
+            <div
+              class="mx-auto w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4"
+              aria-hidden="true"
+            >
+              <!-- Lucide: calendar-days -->
+              <svg
+                class="w-7 h-7"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+              >
+                <path d="M8 2v4" />
+                <path d="M16 2v4" />
+                <rect width="18" height="18" x="3" y="4" rx="2" />
+                <path d="M3 10h18" />
+                <path d="M8 14h.01" />
+                <path d="M12 14h.01" />
+                <path d="M16 14h.01" />
+                <path d="M8 18h.01" />
+                <path d="M12 18h.01" />
+                <path d="M16 18h.01" />
+              </svg>
+            </div>
+            <span
+              class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 mb-3"
+            >
+              Phase 1 Shell Ready
+            </span>
+            <h2
+              id="calendar-view-heading"
+              class="text-xl font-bold text-slate-900 dark:text-white"
+            >
+              Interview Calendar &amp; Follow-up Reminders
+            </h2>
+            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
+              Your monthly interview schedule and follow-up reminder timeline will be added here in an upcoming phase.
+            </p>
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                data-go-view="dashboard"
+                class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                Back to Dashboard
+              </button>
+              <button
+                type="button"
+                data-open-add-modal="true"
+                class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+              >
+                Add Application
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Settings View Container -->
+        <section id="view-settings" class="hidden space-y-6" aria-labelledby="settings-view-heading">
+          <div>
+            <h2
+              id="settings-view-heading"
+              class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white"
+            >
+              Workspace Settings
+            </h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">
+              Manage your JobTracker appearance and local data backups.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Theme Setting Card -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between gap-4"
+            >
+              <div>
+                <h3 class="text-base font-semibold text-slate-900 dark:text-white">
+                  Appearance &amp; Theme
+                </h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Switch between Light Mode and Dark Mode. Your preference is saved in LocalStorage.
+                </p>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                <span class="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Current theme:
+                  <strong id="settings-theme-label" class="text-indigo-600 dark:text-indigo-400">
+                    Light
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  id="settings-theme-toggle-btn"
+                  class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-sm font-medium text-slate-800 dark:text-slate-100 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  Toggle Theme
+                </button>
               </div>
             </div>
 
-            <!-- Status Filter Dropdown -->
-            <div class="md:col-span-3">
-              <label for="status-filter" class="sr-only">Filter by application status</label>
-              <select
-                id="status-filter"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-              >
-                <option value="All">All Statuses</option>
-                <option value="Applied">Applied</option>
-                <option value="Interview">Interview</option>
-                <option value="Offer">Offer</option>
-                <option value="Rejected">Rejected</option>
-              </select>
-            </div>
-
-            <!-- Sort Dropdown -->
-            <div class="md:col-span-3">
-              <label for="sort-select" class="sr-only">Sort applications</label>
-              <select
-                id="sort-select"
-                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
-              >
-                <option value="newest">Sort: Newest first</option>
-                <option value="oldest">Sort: Oldest first</option>
-                <option value="company">Sort: Company A–Z</option>
-              </select>
+            <!-- Data Backup Card -->
+            <div
+              class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between gap-4"
+            >
+              <div>
+                <h3 class="text-base font-semibold text-slate-900 dark:text-white">
+                  Data Backup &amp; Storage
+                </h3>
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Download a full JSON backup of your saved JobTracker applications anytime.
+                </p>
+              </div>
+              <div class="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                <span class="text-xs text-slate-500 dark:text-slate-400">
+                  Storage: Local Browser Storage
+                </span>
+                <button
+                  type="button"
+                  id="settings-export-json-btn"
+                  class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                >
+                  Export JSON Backup
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      <!-- Job Applications List Section -->
-      <section aria-labelledby="jobs-heading" class="space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 id="jobs-heading" class="text-lg font-semibold text-slate-900 dark:text-white">
-            Your Applications
-          </h2>
-          <p id="results-count" class="text-sm text-slate-500 dark:text-slate-400">
-            Loading...
-          </p>
-        </div>
-
-        <!-- Job Cards Grid (populated dynamically by js/ui.js) -->
-        <div id="job-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
-
-        <!-- Empty State -->
-        <div
-          id="empty-state"
-          class="hidden bg-white dark:bg-slate-800/80 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-10 text-center"
-        >
-          <div
-            class="mx-auto w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-4"
-            aria-hidden="true"
-          >
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                stroke-width="1.8"
-                d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"
-              />
-            </svg>
-          </div>
-          <h3 id="empty-state-title" class="text-lg font-semibold text-slate-900 dark:text-white">
-            No job applications yet
-          </h3>
-          <p
-            id="empty-state-message"
-            class="mt-1.5 text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto"
-          >
-            Start organizing your job search by adding your first application.
-          </p>
-          <button
-            type="button"
-            id="empty-state-action"
-            class="mt-5 inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-          >
-            Add Your First Job
-          </button>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
+    </div>
 
     <!-- Add / Edit Job Modal -->
     <div
@@ -393,10 +963,7 @@
       data-modal-backdrop="true"
       class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm"
     >
-      <div
-        data-modal-backdrop="true"
-        class="flex min-h-full items-center justify-center p-4"
-      >
+      <div data-modal-backdrop="true" class="flex min-h-full items-center justify-center p-4">
         <div
           class="modal-panel-animate w-full max-w-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
         >
@@ -413,13 +980,19 @@
               aria-label="Close modal"
               class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M6 18L18 6M6 6l12 12"
-                />
+              <!-- Lucide: x -->
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
               </svg>
             </button>
           </div>
@@ -629,10 +1202,7 @@
       data-modal-backdrop="true"
       class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm"
     >
-      <div
-        data-modal-backdrop="true"
-        class="flex min-h-full items-center justify-center p-4"
-      >
+      <div data-modal-backdrop="true" class="flex min-h-full items-center justify-center p-4">
         <div
           class="modal-panel-animate w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-2xl p-6"
         >
@@ -642,13 +1212,19 @@
                 class="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0"
                 aria-hidden="true"
               >
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                    stroke-width="2"
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
+                <!-- Lucide: alert-triangle -->
+                <svg
+                  class="w-5 h-5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  viewBox="0 0 24 24"
+                >
+                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                  <path d="M12 9v4" />
+                  <path d="M12 17h.01" />
                 </svg>
               </div>
               <div>
@@ -673,13 +1249,19 @@
               aria-label="Close confirmation dialog"
               class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  stroke-width="2"
-                  d="M6 18L18 6M6 6l12 12"
-                />
+              <!-- Lucide: x -->
+              <svg
+                class="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
               </svg>
             </button>
           </div>

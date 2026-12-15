@@ -8,12 +8,14 @@
   // Application state kept in memory and synced with localStorage
   const state = {
     jobs: [],
+    activeView: 'dashboard',
     searchQuery: '',
     statusFilter: 'All',
     sortBy: 'newest',
     pendingDeleteId: null,
     lastFocusedElement: null
   };
+  const APPLICATION_STATUSES = ['Applied', 'Interview', 'Offer', 'Rejected'];
 
   /**
    * Filters and sorts the jobs list based on the current search text, status dropdown, and sort option.
@@ -57,9 +59,111 @@
    * Called whenever jobs data or filter/sort settings change.
    */
   function renderApp() {
-    JobTrackerUI.renderStats(state.jobs);
+    TrackrUI.renderStats(state.jobs);
     const visibleJobs = getFilteredAndSortedJobs();
-    JobTrackerUI.renderJobs(visibleJobs, state.jobs.length);
+    TrackrUI.renderJobs(visibleJobs, state.jobs.length);
+    TrackrUI.renderKanban(state.jobs);
+  }
+
+  /** Saves a Kanban status change through the existing storage layer, then refreshes every view. */
+  function updateJobStatus(id, nextStatus) {
+    if (!APPLICATION_STATUSES.includes(nextStatus)) {
+      return;
+    }
+
+    const currentJob = state.jobs.find((job) => job.id === id);
+    if (!currentJob || currentJob.status === nextStatus) {
+      return;
+    }
+
+    const updatedJob = TrackrStorage.updateJob(id, { status: nextStatus });
+    if (!updatedJob) {
+      return;
+    }
+
+    state.jobs = TrackrStorage.getJobs();
+    const savedJob = state.jobs.find((job) => job.id === id);
+    renderApp();
+
+    if (!savedJob || savedJob.status !== nextStatus) {
+      TrackrUI.showToast('Could not save the status change', 'danger');
+      return;
+    }
+
+    TrackrUI.showToast(`${currentJob.company} moved to ${nextStatus}`);
+  }
+
+  function handleKanbanStatusChange(event) {
+    const statusSelect = event.target.closest('select[data-action="change-status"]');
+    if (statusSelect) {
+      updateJobStatus(statusSelect.dataset.id, statusSelect.value);
+    }
+  }
+
+  function clearKanbanDropStyles() {
+    document
+      .querySelectorAll('#kanban-board .is-dragging, #kanban-board .is-drag-over')
+      .forEach((element) => element.classList.remove('is-dragging', 'is-drag-over'));
+  }
+
+  function handleKanbanDragStart(event) {
+    const card = event.target.closest('[data-kanban-job]');
+    if (!card || !event.dataTransfer) {
+      return;
+    }
+
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', card.dataset.id);
+    card.classList.add('is-dragging');
+  }
+
+  function handleKanbanDragEnd() {
+    clearKanbanDropStyles();
+  }
+
+  function handleKanbanDragOver(event) {
+    const column = event.target.closest('[data-kanban-column]');
+    if (!column) {
+      return;
+    }
+
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = 'move';
+    }
+    document
+      .querySelectorAll('#kanban-board .is-drag-over')
+      .forEach((element) => element.classList.remove('is-drag-over'));
+    column.classList.add('is-drag-over');
+  }
+
+  function handleKanbanDragLeave(event) {
+    const column = event.target.closest('[data-kanban-column]');
+    if (column && !column.contains(event.relatedTarget)) {
+      column.classList.remove('is-drag-over');
+    }
+  }
+
+  function handleKanbanDrop(event) {
+    const column = event.target.closest('[data-kanban-column]');
+    if (!column) {
+      return;
+    }
+
+    event.preventDefault();
+    const jobId = event.dataTransfer && event.dataTransfer.getData('text/plain');
+    updateJobStatus(jobId, column.dataset.status);
+    clearKanbanDropStyles();
+  }
+
+  /**
+   * Switches the active workspace view and closes the mobile sidebar if open.
+   */
+  function switchView(viewName) {
+    state.activeView = viewName;
+    TrackrUI.setActiveView(viewName);
+    TrackrUI.closeMobileSidebar();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   /**
@@ -123,22 +227,22 @@
     const errors = validateJobForm(formData);
 
     if (Object.keys(errors).length > 0) {
-      JobTrackerUI.showFormErrors(errors);
+      TrackrUI.showFormErrors(errors);
       return;
     }
 
     if (formData.id) {
-      JobTrackerStorage.updateJob(formData.id, formData);
-      state.jobs = JobTrackerStorage.getJobs();
+      TrackrStorage.updateJob(formData.id, formData);
+      state.jobs = TrackrStorage.getJobs();
       closeActiveModals();
       renderApp();
-      JobTrackerUI.showToast('Job updated');
+      TrackrUI.showToast('Job updated');
     } else {
-      JobTrackerStorage.addJob(formData);
-      state.jobs = JobTrackerStorage.getJobs();
+      TrackrStorage.addJob(formData);
+      state.jobs = TrackrStorage.getJobs();
       closeActiveModals();
       renderApp();
-      JobTrackerUI.showToast('Job added');
+      TrackrUI.showToast('Job added');
     }
   }
 
@@ -161,10 +265,10 @@
     state.lastFocusedElement = actionBtn;
 
     if (action === 'edit') {
-      JobTrackerUI.openJobModal(targetJob);
+      TrackrUI.openJobModal(targetJob);
     } else if (action === 'delete') {
       state.pendingDeleteId = id;
-      JobTrackerUI.openConfirmModal(targetJob);
+      TrackrUI.openConfirmModal(targetJob);
     }
   }
 
@@ -176,14 +280,14 @@
       return;
     }
 
-    const wasDeleted = JobTrackerStorage.deleteJob(state.pendingDeleteId);
+    const wasDeleted = TrackrStorage.deleteJob(state.pendingDeleteId);
     state.pendingDeleteId = null;
 
     if (wasDeleted) {
-      state.jobs = JobTrackerStorage.getJobs();
+      state.jobs = TrackrStorage.getJobs();
       closeActiveModals();
       renderApp();
-      JobTrackerUI.showToast('Job deleted', 'danger');
+      TrackrUI.showToast('Job deleted', 'danger');
     } else {
       closeActiveModals();
     }
@@ -193,8 +297,8 @@
    * Closes any open modal and restores keyboard focus to the trigger button.
    */
   function closeActiveModals() {
-    JobTrackerUI.closeJobModal();
-    JobTrackerUI.closeConfirmModal();
+    TrackrUI.closeJobModal();
+    TrackrUI.closeConfirmModal();
     state.pendingDeleteId = null;
 
     if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
@@ -225,25 +329,25 @@
     const today = new Date().toISOString().split('T')[0];
     const link = document.createElement('a');
     link.href = url;
-    link.download = `jobTracker-export-${today}.json`;
+    link.download = `jobtracker-export-${today}.json`;
 
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
 
-    JobTrackerUI.showToast('Jobs exported as JSON');
+    TrackrUI.showToast('Jobs exported as JSON');
   }
 
   /**
    * Initializes the theme on page load from localStorage or the user's OS preference.
    */
   function initTheme() {
-    const savedTheme = JobTrackerStorage.getTheme();
+    const savedTheme = TrackrStorage.getTheme();
     const prefersDark =
       window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
     const activeTheme = savedTheme || (prefersDark ? 'dark' : 'light');
-    JobTrackerUI.applyTheme(activeTheme);
+    TrackrUI.applyTheme(activeTheme);
   }
 
   /**
@@ -252,22 +356,69 @@
   function handleThemeToggle() {
     const isCurrentlyDark = document.documentElement.classList.contains('dark');
     const nextTheme = isCurrentlyDark ? 'light' : 'dark';
-    JobTrackerUI.applyTheme(nextTheme);
-    JobTrackerStorage.saveTheme(nextTheme);
+    TrackrUI.applyTheme(nextTheme);
+    TrackrStorage.saveTheme(nextTheme);
   }
 
   /**
    * Registers all DOM event listeners when the page finishes loading.
    */
   function bindEvents() {
-    // Navbar actions
+    // Sidebar navigation using event delegation
+    document.getElementById('sidebar-nav').addEventListener('click', (event) => {
+      const navBtn = event.target.closest('button[data-view]');
+      if (!navBtn) {
+        return;
+      }
+      switchView(navBtn.dataset.view);
+    });
+
+    // Clicking the sidebar JobTracker logo returns to Dashboard
+    const brandLink = document.querySelector('[data-nav-brand="true"]');
+    if (brandLink) {
+      brandLink.addEventListener('click', (event) => {
+        event.preventDefault();
+        switchView('dashboard');
+      });
+    }
+
+    // Mobile/tablet drawer toggle controls
+    document
+      .getElementById('mobile-menu-btn')
+      .addEventListener('click', TrackrUI.openMobileSidebar);
+    document
+      .getElementById('close-sidebar-btn')
+      .addEventListener('click', TrackrUI.closeMobileSidebar);
+    document
+      .getElementById('sidebar-backdrop')
+      .addEventListener('click', TrackrUI.closeMobileSidebar);
+
+    // Quick navigation & add buttons inside secondary views
+    document.querySelectorAll('[data-go-view]').forEach((btn) => {
+      btn.addEventListener('click', () => switchView(btn.dataset.goView));
+    });
+    document.querySelectorAll('[data-open-add-modal="true"]').forEach((btn) => {
+      btn.addEventListener('click', (event) => {
+        state.lastFocusedElement = event.currentTarget;
+        TrackrUI.openJobModal(null);
+      });
+    });
+
+    // Navbar & Settings actions
     document.getElementById('add-job-btn').addEventListener('click', (event) => {
       state.lastFocusedElement = event.currentTarget;
-      JobTrackerUI.openJobModal(null);
+      TrackrUI.openJobModal(null);
     });
 
     document.getElementById('theme-toggle-btn').addEventListener('click', handleThemeToggle);
+    document
+      .getElementById('settings-theme-toggle-btn')
+      .addEventListener('click', handleThemeToggle);
+
     document.getElementById('export-json-btn').addEventListener('click', handleExportJson);
+    document
+      .getElementById('settings-export-json-btn')
+      .addEventListener('click', handleExportJson);
 
     // Search, filter, and sort controls
     document.getElementById('search-input').addEventListener('input', (event) => {
@@ -288,13 +439,31 @@
     // Event delegation on the job list container for Edit and Delete card buttons
     document.getElementById('job-list').addEventListener('click', handleJobListClick);
 
+    // Kanban interactions: existing edit/delete actions, accessible status menu, and drag/drop.
+    const kanbanBoard = document.getElementById('kanban-board');
+    kanbanBoard.addEventListener('click', handleJobListClick);
+    kanbanBoard.addEventListener('change', handleKanbanStatusChange);
+    kanbanBoard.addEventListener('dragstart', handleKanbanDragStart);
+    kanbanBoard.addEventListener('dragend', handleKanbanDragEnd);
+    kanbanBoard.addEventListener('dragover', handleKanbanDragOver);
+    kanbanBoard.addEventListener('dragleave', handleKanbanDragLeave);
+    kanbanBoard.addEventListener('drop', handleKanbanDrop);
+
     // Empty state CTA button (either opens Add Job modal or resets filters)
     document.getElementById('empty-state-action').addEventListener('click', (event) => {
       if (event.currentTarget.dataset.mode === 'reset') {
         resetFilters();
       } else {
         state.lastFocusedElement = event.currentTarget;
-        JobTrackerUI.openJobModal(null);
+        TrackrUI.openJobModal(null);
+      }
+    });
+
+    // Clear inline field validation errors as soon as the user corrects input
+    ['company', 'role', 'dateApplied', 'link'].forEach((fieldName) => {
+      const input = document.getElementById(`job-${fieldName}`);
+      if (input) {
+        input.addEventListener('input', () => TrackrUI.clearSingleFieldError(fieldName));
       }
     });
 
@@ -321,17 +490,25 @@
       }
     });
 
-    // Close any open modal when pressing the Escape key
+    // Close open modals or mobile sidebar drawer when pressing Escape
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        const jobModalOpen = !document.getElementById('job-modal').classList.contains('hidden');
-        const confirmModalOpen = !document
-          .getElementById('confirm-modal')
-          .classList.contains('hidden');
+      if (event.key !== 'Escape') {
+        return;
+      }
 
-        if (jobModalOpen || confirmModalOpen) {
-          closeActiveModals();
-        }
+      const jobModalOpen = !document.getElementById('job-modal').classList.contains('hidden');
+      const confirmModalOpen = !document
+        .getElementById('confirm-modal')
+        .classList.contains('hidden');
+
+      if (jobModalOpen || confirmModalOpen) {
+        closeActiveModals();
+        return;
+      }
+
+      const sidebar = document.getElementById('sidebar');
+      if (sidebar && !sidebar.classList.contains('-translate-x-full')) {
+        TrackrUI.closeMobileSidebar();
       }
     });
   }
@@ -341,7 +518,8 @@
    */
   function init() {
     initTheme();
-    state.jobs = JobTrackerStorage.getJobs();
+    state.jobs = TrackrStorage.getJobs();
+    TrackrUI.setActiveView(state.activeView);
     bindEvents();
     renderApp();
   }

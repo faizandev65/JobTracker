@@ -4,10 +4,10 @@
  * Keeping storage logic in its own file separates data persistence from UI rendering.
  */
 
-const JobTrackerStorage = (() => {
+const TrackrStorage = (() => {
   // Keys used in browser localStorage so our data doesn't collide with other apps
-  const JOBS_STORAGE_KEY = 'jobTracker_jobs_v1';
-  const THEME_STORAGE_KEY = 'jobTracker_theme_v1';
+  const JOBS_STORAGE_KEY = 'jobtrackr_jobs_v1';
+  const THEME_STORAGE_KEY = 'jobtrackr_theme_v1';
   const VALID_STATUSES = ['Applied', 'Interview', 'Offer', 'Rejected'];
 
   /**

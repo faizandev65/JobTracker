@@ -1,11 +1,11 @@
 /**
  * ui.js
- * Handles all DOM rendering, modal visibility, form error display, theme updates,
- * and toast notifications for JobTracker.
+ * Handles all DOM rendering, view switching, mobile sidebar drawer, modal visibility,
+ * form error display, theme updates, and toast notifications for JobTracker.
  * Keeping UI logic separate from storage and event wiring makes the code easier to maintain.
  */
 
-const JobTrackerUI = (() => {
+const TrackrUI = (() => {
   // Tailwind class mappings for each application status badge
   const STATUS_BADGE_CLASSES = {
     Applied:
@@ -17,6 +17,52 @@ const JobTrackerUI = (() => {
     Rejected:
       'bg-rose-50 text-rose-700 ring-rose-600/20 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30'
   };
+
+  const KANBAN_STATUSES = [
+    { name: 'Applied', slug: 'applied', description: 'Applications sent' },
+    { name: 'Interview', slug: 'interview', description: 'Conversations in progress' },
+    { name: 'Offer', slug: 'offer', description: 'Offers received' },
+    { name: 'Rejected', slug: 'rejected', description: 'Closed applications' }
+  ];
+
+  // Metadata displayed in the sticky top navbar for each sidebar view
+  const VIEW_META = {
+    dashboard: {
+      title: 'Dashboard',
+      subtitle: 'JobTracker job search pipeline & application overview'
+    },
+    applications: {
+      title: 'Applications',
+      subtitle: 'Search, filter, sort, and manage all your job applications'
+    },
+    kanban: {
+      title: 'Kanban Board',
+      subtitle: 'Visual pipeline view across application stages'
+    },
+    calendar: {
+      title: 'Calendar & Reminders',
+      subtitle: 'Upcoming interviews and follow-up schedule'
+    },
+    settings: {
+      title: 'Settings',
+      subtitle: 'Customize appearance and manage local data backups'
+    }
+  };
+
+  const NAV_ACTIVE_CLASSES = [
+    'bg-indigo-50',
+    'text-indigo-700',
+    'dark:bg-indigo-500/15',
+    'dark:text-indigo-300'
+  ];
+  const NAV_INACTIVE_CLASSES = [
+    'text-slate-600',
+    'hover:bg-slate-100',
+    'hover:text-slate-900',
+    'dark:text-slate-300',
+    'dark:hover:bg-slate-800',
+    'dark:hover:text-white'
+  ];
 
   /**
    * Escapes special HTML characters in user-supplied strings.
@@ -82,7 +128,99 @@ const JobTrackerUI = (() => {
   }
 
   /**
-   * Computes and updates the 5 dashboard statistic cards from the full jobs array.
+   * Switches the active SaaS workspace view and updates sidebar/topbar states.
+   */
+  function setActiveView(viewName) {
+    const resolvedView = VIEW_META[viewName] ? viewName : 'dashboard';
+    const meta = VIEW_META[resolvedView];
+
+    const titleEl = document.getElementById('topbar-title');
+    const subtitleEl = document.getElementById('topbar-subtitle');
+    if (titleEl) {
+      titleEl.textContent = meta.title;
+    }
+    if (subtitleEl) {
+      subtitleEl.textContent = meta.subtitle;
+    }
+
+    // Toggle active styling and aria-current across sidebar buttons
+    const navButtons = document.querySelectorAll('#sidebar-nav .nav-item[data-view]');
+    navButtons.forEach((btn) => {
+      const isMatch = btn.dataset.view === resolvedView;
+      btn.setAttribute('aria-current', isMatch ? 'page' : 'false');
+      NAV_ACTIVE_CLASSES.forEach((cls) => btn.classList.toggle(cls, isMatch));
+      NAV_INACTIVE_CLASSES.forEach((cls) => btn.classList.toggle(cls, !isMatch));
+    });
+
+    // Show only the sections belonging to the active view
+    const statsSection = document.getElementById('stats-section');
+    const appsSection = document.getElementById('applications-section');
+    const kanbanView = document.getElementById('view-kanban');
+    const calendarView = document.getElementById('view-calendar');
+    const settingsView = document.getElementById('view-settings');
+
+    if (statsSection) {
+      statsSection.classList.toggle('hidden', resolvedView !== 'dashboard');
+    }
+    if (appsSection) {
+      appsSection.classList.toggle(
+        'hidden',
+        resolvedView !== 'dashboard' && resolvedView !== 'applications'
+      );
+    }
+    if (kanbanView) {
+      kanbanView.classList.toggle('hidden', resolvedView !== 'kanban');
+    }
+    if (calendarView) {
+      calendarView.classList.toggle('hidden', resolvedView !== 'calendar');
+    }
+    if (settingsView) {
+      settingsView.classList.toggle('hidden', resolvedView !== 'settings');
+    }
+  }
+
+  /**
+   * Opens the slide-over sidebar drawer on mobile and tablet viewports.
+   */
+  function openMobileSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const menuBtn = document.getElementById('mobile-menu-btn');
+
+    if (sidebar) {
+      sidebar.classList.remove('-translate-x-full');
+    }
+    if (backdrop) {
+      backdrop.classList.remove('hidden');
+    }
+    if (menuBtn) {
+      menuBtn.setAttribute('aria-expanded', 'true');
+    }
+    document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+  }
+
+  /**
+   * Closes the slide-over sidebar drawer on mobile and tablet viewports.
+   */
+  function closeMobileSidebar() {
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const menuBtn = document.getElementById('mobile-menu-btn');
+
+    if (sidebar) {
+      sidebar.classList.add('-translate-x-full');
+    }
+    if (backdrop) {
+      backdrop.classList.add('hidden');
+    }
+    if (menuBtn) {
+      menuBtn.setAttribute('aria-expanded', 'false');
+    }
+    document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+  }
+
+  /**
+   * Computes and updates the 5 dashboard statistic cards and sidebar count badge.
    * Uses Array.prototype.filter instead of manual loops for clarity.
    */
   function renderStats(jobs) {
@@ -100,6 +238,11 @@ const JobTrackerUI = (() => {
     document.getElementById('stat-offers').textContent = offers;
     document.getElementById('stat-rejected').textContent = rejected;
     document.getElementById('stat-success-rate').textContent = successRateValue;
+
+    const navBadge = document.getElementById('nav-jobs-badge');
+    if (navBadge) {
+      navBadge.textContent = total;
+    }
   }
 
   /**
@@ -126,7 +269,7 @@ const JobTrackerUI = (() => {
   }
 
   /**
-   * Builds the HTML markup for a single job application card.
+   * Builds the HTML markup for a single job application card using Lucide icons.
    * Every dynamic user value is escaped via escapeHtml() before insertion.
    */
   function createJobCardHtml(job) {
@@ -149,19 +292,21 @@ const JobTrackerUI = (() => {
           class="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 underline-offset-2 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded"
         >
           <span>View Job Posting</span>
-          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 3h6v6" />
+            <path d="M10 14 21 3" />
+            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
           </svg>
         </a>`
       : `<span class="text-sm text-slate-400 dark:text-slate-500">No job link added</span>`;
 
     const notesHtml = safeNotes
-      ? `<p class="mt-3 text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-700/70 rounded-xl p-3 line-clamp-3 leading-relaxed">${safeNotes}</p>`
-      : `<p class="mt-3 text-sm italic text-slate-400 dark:text-slate-500 bg-slate-50/70 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 rounded-xl p-3">No notes added yet.</p>`;
+      ? `<p class="mt-3 text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/70 border border-slate-100 dark:border-slate-800 rounded-xl p-3 line-clamp-3 leading-relaxed">${safeNotes}</p>`
+      : `<p class="mt-3 text-sm italic text-slate-400 dark:text-slate-500 bg-slate-50/70 dark:bg-slate-950/40 border border-slate-100 dark:border-slate-800/80 rounded-xl p-3">No notes added yet.</p>`;
 
     return `
       <article
-        class="group bg-white dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700/80 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-500/40 transition-all duration-200 flex flex-col justify-between"
+        class="group bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-500/40 transition-all duration-200 flex flex-col justify-between"
         data-job-id="${safeId}"
       >
         <div>
@@ -184,33 +329,44 @@ const JobTrackerUI = (() => {
           <dl class="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
             <div class="flex items-center gap-2">
               <dt class="sr-only">Location</dt>
-              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+              <!-- Lucide: map-pin -->
+              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                <circle cx="12" cy="10" r="3" />
               </svg>
               <dd class="truncate">${safeLocation}</dd>
             </div>
 
             <div class="flex items-center gap-2">
               <dt class="sr-only">Salary</dt>
-              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <!-- Lucide: circle-dollar-sign -->
+              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8" />
+                <path d="M12 18V6" />
               </svg>
               <dd class="truncate">${safeSalary}</dd>
             </div>
 
             <div class="flex items-center gap-2">
               <dt class="sr-only">Date Applied</dt>
-              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              <!-- Lucide: calendar -->
+              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M8 2v4" />
+                <path d="M16 2v4" />
+                <rect width="18" height="18" x="3" y="4" rx="2" />
+                <path d="M3 10h18" />
               </svg>
               <dd>Applied ${safeDate}</dd>
             </div>
 
             <div class="flex items-center gap-2 pt-0.5">
               <dt class="sr-only">Job Link</dt>
-              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+              <!-- Lucide: link-2 -->
+              <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 17H7A5 5 0 0 1 7 7h2" />
+                <path d="M15 7h2a5 5 0 1 1 0 10h-2" />
+                <line x1="8" x2="16" y1="12" y2="12" />
               </svg>
               <dd class="truncate">${linkHtml}</dd>
             </div>
@@ -221,16 +377,18 @@ const JobTrackerUI = (() => {
         </div>
 
         <!-- Card Footer: Edit and Delete Action Buttons (handled via event delegation) -->
-        <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-end gap-2">
+        <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
           <button
             type="button"
             data-action="edit"
             data-id="${safeId}"
             aria-label="Edit ${safeRole} at ${safeCompany}"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700/70 dark:hover:bg-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg text-slate-700 dark:text-slate-200 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            <!-- Lucide: pencil -->
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+              <path d="m15 5 4 4" />
             </svg>
             <span>Edit</span>
           </button>
@@ -242,8 +400,13 @@ const JobTrackerUI = (() => {
             aria-label="Delete ${safeRole} at ${safeCompany}"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-lg text-rose-600 dark:text-rose-400 bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            <!-- Lucide: trash-2 -->
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 6h18" />
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+              <line x1="10" x2="10" y1="11" y2="17" />
+              <line x1="14" x2="14" y1="11" y2="17" />
             </svg>
             <span>Delete</span>
           </button>
@@ -293,22 +456,120 @@ const JobTrackerUI = (() => {
   }
 
   /**
+   * Builds the Kanban columns from the same application state used by the dashboard.
+   * Cards stay draggable on pointer devices and include a status select for keyboard/touch use.
+   */
+  function renderKanban(jobs) {
+    const boardEl = document.getElementById('kanban-board');
+    if (!boardEl) {
+      return;
+    }
+
+    const sortedJobs = [...jobs].sort(
+      (a, b) => b.dateApplied.localeCompare(a.dateApplied) || a.company.localeCompare(b.company)
+    );
+
+    boardEl.innerHTML = KANBAN_STATUSES.map((status) => {
+      const columnJobs = sortedJobs.filter((job) => job.status === status.name);
+      const safeStatus = escapeHtml(status.name);
+      const cardsHtml = columnJobs.length
+        ? columnJobs.map((job) => createKanbanCardHtml(job, status)).join('')
+        : '<p class="kanban-column__empty">No applications here yet</p>';
+
+      return `
+        <section
+          class="kanban-column kanban-column--${status.slug}"
+          data-kanban-column
+          data-status="${safeStatus}"
+          aria-labelledby="kanban-${status.slug}-heading"
+        >
+          <header class="kanban-column__header">
+            <div class="kanban-column__title-row">
+              <span class="kanban-column__dot" aria-hidden="true"></span>
+              <h3 id="kanban-${status.slug}-heading">${safeStatus}</h3>
+              <span class="kanban-column__count" aria-label="${columnJobs.length} applications">
+                ${columnJobs.length}
+              </span>
+            </div>
+            <p>${escapeHtml(status.description)}</p>
+          </header>
+          <div class="kanban-column__list" role="list" aria-label="${safeStatus} applications">
+            ${cardsHtml}
+          </div>
+        </section>
+      `;
+    }).join('');
+  }
+
+  /** Builds a compact draggable card while escaping all application-provided text. */
+  function createKanbanCardHtml(job, status) {
+    const safeId = escapeHtml(job.id);
+    const safeCompany = escapeHtml(job.company);
+    const safeRole = escapeHtml(job.role);
+    const safeLocation = job.location ? escapeHtml(job.location) : 'Location not specified';
+    const safeStatus = escapeHtml(status.name);
+    const safeDate = formatDate(job.dateApplied);
+    const safeUrl = getSafeUrl(job.link);
+    const statusOptions = KANBAN_STATUSES.map(
+      (option) => `<option value="${option.name}"${option.name === status.name ? ' selected' : ''}>${option.name}</option>`
+    ).join('');
+    const postingLink = safeUrl
+      ? `<a class="kanban-card__posting" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">View posting<span aria-hidden="true">↗</span></a>`
+      : '';
+
+    return `
+      <article
+        class="kanban-card"
+        data-kanban-job
+        data-id="${safeId}"
+        draggable="true"
+        role="listitem"
+        aria-label="${safeRole} at ${safeCompany}. Use the status menu to move this application."
+      >
+        <div class="kanban-card__topline">
+          <span class="kanban-card__company">${safeCompany}</span>
+          <span class="kanban-status-chip kanban-status-chip--${status.slug}">${safeStatus}</span>
+        </div>
+        <h4 class="kanban-card__role">${safeRole}</h4>
+        <p class="kanban-card__location">${safeLocation}</p>
+        <div class="kanban-card__details">
+          <span>Applied ${safeDate}</span>
+          ${postingLink}
+        </div>
+        <div class="kanban-card__actions">
+          <label class="sr-only" for="kanban-status-${safeId}">Change status for ${safeRole} at ${safeCompany}</label>
+          <select id="kanban-status-${safeId}" data-action="change-status" data-id="${safeId}" aria-label="Change status for ${safeRole} at ${safeCompany}">
+            ${statusOptions}
+          </select>
+          <button type="button" data-action="edit" data-id="${safeId}" aria-label="Edit ${safeRole} at ${safeCompany}">Edit</button>
+          <button type="button" data-action="delete" data-id="${safeId}" aria-label="Delete ${safeRole} at ${safeCompany}">Delete</button>
+        </div>
+      </article>
+    `;
+  }
+
+  /**
+   * Clears the inline error state for a single field when the user starts typing a correction.
+   */
+  function clearSingleFieldError(fieldName) {
+    const input = document.getElementById(`job-${fieldName}`);
+    const errorEl = document.getElementById(`error-${fieldName}`);
+    if (input) {
+      input.removeAttribute('aria-invalid');
+      input.classList.remove('border-rose-500', 'focus:ring-rose-500');
+    }
+    if (errorEl) {
+      errorEl.textContent = '';
+      errorEl.classList.add('hidden');
+    }
+  }
+
+  /**
    * Clears inline validation messages and error borders inside the job form.
    */
   function clearFormErrors() {
     const errorFields = ['company', 'role', 'dateApplied', 'link'];
-    errorFields.forEach((fieldName) => {
-      const input = document.getElementById(`job-${fieldName}`);
-      const errorEl = document.getElementById(`error-${fieldName}`);
-      if (input) {
-        input.removeAttribute('aria-invalid');
-        input.classList.remove('border-rose-500', 'focus:ring-rose-500');
-      }
-      if (errorEl) {
-        errorEl.textContent = '';
-        errorEl.classList.add('hidden');
-      }
-    });
+    errorFields.forEach(clearSingleFieldError);
   }
 
   /**
@@ -429,8 +690,10 @@ const JobTrackerUI = (() => {
     toast.setAttribute('role', 'status');
     toast.className = `toast-animate pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg text-sm font-medium ${accentClasses}`;
     toast.innerHTML = `
-      <svg class="w-5 h-5 shrink-0 ${iconColor}" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+      <!-- Lucide: check-circle-2 -->
+      <svg class="w-5 h-5 shrink-0 ${iconColor}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m9 12 2 2 4-4" />
       </svg>
       <span>${escapeHtml(message)}</span>
     `;
@@ -446,7 +709,7 @@ const JobTrackerUI = (() => {
   }
 
   /**
-   * Applies the active theme ('dark' or 'light') to the document root and updates the toggle button.
+   * Applies the active theme ('dark' or 'light') to the document root and updates UI labels/icons.
    */
   function applyTheme(theme) {
     const isDark = theme === 'dark';
@@ -455,6 +718,7 @@ const JobTrackerUI = (() => {
     const toggleBtn = document.getElementById('theme-toggle-btn');
     const sunIcon = document.getElementById('theme-icon-sun');
     const moonIcon = document.getElementById('theme-icon-moon');
+    const settingsThemeLabel = document.getElementById('settings-theme-label');
 
     if (toggleBtn && sunIcon && moonIcon) {
       toggleBtn.setAttribute('aria-pressed', String(isDark));
@@ -465,15 +729,24 @@ const JobTrackerUI = (() => {
       sunIcon.classList.toggle('hidden', !isDark);
       moonIcon.classList.toggle('hidden', isDark);
     }
+
+    if (settingsThemeLabel) {
+      settingsThemeLabel.textContent = isDark ? 'Dark' : 'Light';
+    }
   }
 
   return {
+    setActiveView,
+    openMobileSidebar,
+    closeMobileSidebar,
     renderStats,
     renderJobs,
+    renderKanban,
     openJobModal,
     closeJobModal,
     showFormErrors,
     clearFormErrors,
+    clearSingleFieldError,
     openConfirmModal,
     closeConfirmModal,
     showToast,
