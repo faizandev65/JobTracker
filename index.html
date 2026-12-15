@@ -49,10 +49,10 @@
       };
     </script>
 
-    <link rel="stylesheet" href="css/style.css?v=5" />
-    <script src="js/storage.js?v=3" defer></script>
-    <script src="js/ui.js?v=5" defer></script>
-    <script src="js/app.js?v=5" defer></script>
+    <link rel="stylesheet" href="css/style.css?v=6" />
+    <script src="js/storage.js?v=6" defer></script>
+    <script src="js/ui.js?v=6" defer></script>
+    <script src="js/app.js?v=6" defer></script>
   </head>
 
   <body
@@ -670,6 +670,24 @@
           </div>
         </section>
 
+        <!-- Dashboard reminders are derived from the same saved application events as the calendar. -->
+        <section
+          id="dashboard-reminders-section"
+          class="hidden space-y-4"
+          aria-labelledby="dashboard-reminders-heading"
+        >
+          <div class="dashboard-reminders-heading">
+            <div>
+              <h2 id="dashboard-reminders-heading">Coming up</h2>
+              <p>Your next interviews and follow-ups.</p>
+            </div>
+            <button type="button" data-open-reminder class="reminder-add-button">
+              <span aria-hidden="true">+</span> Add reminder
+            </button>
+          </div>
+          <div id="dashboard-reminders-list" class="dashboard-reminders-list"></div>
+        </section>
+
         <!-- Applications Toolbar + Cards Grid (Visible on Dashboard and Applications views) -->
         <section id="applications-section" aria-labelledby="jobs-heading" class="space-y-5">
           <!-- Search, Filter & Sort Toolbar -->
@@ -816,67 +834,54 @@
           ></div>
         </section>
 
-        <!-- Calendar & Reminders View Container (Expanded in upcoming phase) -->
-        <section id="view-calendar" class="hidden" aria-labelledby="calendar-view-heading">
-          <div
-            class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-8 sm:p-10 text-center shadow-sm"
-          >
-            <div
-              class="mx-auto w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4"
-              aria-hidden="true"
-            >
-              <!-- Lucide: calendar-days -->
-              <svg
-                class="w-7 h-7"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                viewBox="0 0 24 24"
-              >
-                <path d="M8 2v4" />
-                <path d="M16 2v4" />
-                <rect width="18" height="18" x="3" y="4" rx="2" />
-                <path d="M3 10h18" />
-                <path d="M8 14h.01" />
-                <path d="M12 14h.01" />
-                <path d="M16 14h.01" />
-                <path d="M8 18h.01" />
-                <path d="M12 18h.01" />
-                <path d="M16 18h.01" />
-              </svg>
+        <!-- Monthly calendar and upcoming schedule -->
+        <section id="view-calendar" class="hidden space-y-5" aria-labelledby="calendar-view-heading">
+          <div class="calendar-page-heading">
+            <div>
+              <p class="calendar-eyebrow">Stay on track</p>
+              <h2 id="calendar-view-heading" tabindex="-1">Interviews &amp; follow-ups</h2>
+              <p>Keep every conversation and next step in view.</p>
             </div>
-            <span
-              class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 mb-3"
-            >
-              Phase 1 Shell Ready
-            </span>
-            <h2
-              id="calendar-view-heading"
-              class="text-xl font-bold text-slate-900 dark:text-white"
-            >
-              Interview Calendar &amp; Follow-up Reminders
-            </h2>
-            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-lg mx-auto">
-              Your monthly interview schedule and follow-up reminder timeline will be added here in an upcoming phase.
-            </p>
-            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                data-go-view="dashboard"
-                class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-              >
-                Back to Dashboard
-              </button>
-              <button
-                type="button"
-                data-open-add-modal="true"
-                class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-              >
-                Add Application
-              </button>
-            </div>
+            <button type="button" data-open-reminder class="reminder-add-button">
+              <span aria-hidden="true">+</span> Add reminder
+            </button>
+          </div>
+
+          <div class="calendar-workspace">
+            <section class="calendar-main-panel" aria-label="Monthly calendar">
+              <div class="calendar-toolbar">
+                <div class="calendar-month-navigation">
+                  <button type="button" id="calendar-prev-month" aria-label="Previous month">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+                  </button>
+                  <h3 id="calendar-month-label" aria-live="polite"></h3>
+                  <button type="button" id="calendar-next-month" aria-label="Next month">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6" /></svg>
+                  </button>
+                </div>
+                <button type="button" id="calendar-today-btn">Today</button>
+              </div>
+              <div class="calendar-weekdays" aria-hidden="true">
+                <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span>
+                <span>Thu</span><span>Fri</span><span>Sat</span>
+              </div>
+              <div id="calendar-grid" class="calendar-grid" aria-label="Monthly schedule"></div>
+              <div class="calendar-legend" aria-label="Event types">
+                <span><i class="calendar-legend__dot calendar-legend__dot--interview"></i>Interview</span>
+                <span><i class="calendar-legend__dot calendar-legend__dot--follow-up"></i>Follow-up</span>
+              </div>
+            </section>
+
+            <aside class="calendar-upcoming-panel" aria-labelledby="calendar-upcoming-heading">
+              <div class="calendar-upcoming-heading">
+                <div>
+                  <p class="calendar-eyebrow">Your schedule</p>
+                  <h3 id="calendar-upcoming-heading">Upcoming</h3>
+                </div>
+                <span class="calendar-upcoming-icon" aria-hidden="true">↗</span>
+              </div>
+              <div id="calendar-upcoming-list" class="calendar-upcoming-list"></div>
+            </aside>
           </div>
         </section>
 
@@ -1282,6 +1287,76 @@
               Delete
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Add / Edit Calendar Reminder Modal -->
+    <div
+      id="calendar-event-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="calendar-event-form-title"
+      aria-describedby="calendar-event-application-summary"
+      data-modal-backdrop="true"
+      class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 backdrop-blur-sm"
+    >
+      <div data-modal-backdrop="true" class="flex min-h-full items-center justify-center p-4">
+        <div class="calendar-event-modal-panel modal-panel-animate">
+          <header class="calendar-event-modal-header">
+            <div>
+              <p class="calendar-eyebrow">Application reminder</p>
+              <h2 id="calendar-event-form-title">Schedule a reminder</h2>
+            </div>
+            <button type="button" id="close-calendar-event-btn" aria-label="Close reminder dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </header>
+
+          <div id="calendar-event-application-summary" class="calendar-event-application-summary">
+            <div class="calendar-event-company-mark" aria-hidden="true">JT</div>
+            <div class="calendar-event-application-copy">
+              <strong id="calendar-event-application-company">Choose an application</strong>
+              <span id="calendar-event-application-role">Your reminder will be linked to this job.</span>
+              <span id="calendar-event-application-meta"></span>
+            </div>
+          </div>
+
+          <form id="calendar-event-form" class="calendar-event-form">
+            <input type="hidden" id="calendar-event-id" />
+            <div>
+              <label for="calendar-event-job">Application</label>
+              <select id="calendar-event-job" required></select>
+            </div>
+            <div class="calendar-event-form-row">
+              <div>
+                <label for="calendar-event-type">Reminder type</label>
+                <select id="calendar-event-type" required>
+                  <option value="interview">Interview</option>
+                  <option value="follow-up">Follow-up</option>
+                </select>
+              </div>
+              <div>
+                <label for="calendar-event-date">Date</label>
+                <input type="date" id="calendar-event-date" required />
+              </div>
+            </div>
+            <div>
+              <label for="calendar-event-title">Title <span>(optional)</span></label>
+              <input type="text" id="calendar-event-title" maxlength="100" placeholder="e.g. Final round with the product team" />
+            </div>
+            <div>
+              <label for="calendar-event-notes">Notes <span>(optional)</span></label>
+              <textarea id="calendar-event-notes" rows="3" maxlength="1000" placeholder="Add a meeting link, contact name, or anything to remember."></textarea>
+            </div>
+            <footer class="calendar-event-form-footer">
+              <button type="button" id="delete-calendar-event-btn" class="calendar-event-delete-btn hidden">Delete reminder</button>
+              <div class="calendar-event-form-actions">
+                <button type="button" id="cancel-calendar-event-btn" class="calendar-event-cancel-btn">Cancel</button>
+                <button type="submit" id="save-calendar-event-btn" class="calendar-event-save-btn">Save reminder</button>
+              </div>
+            </footer>
+          </form>
         </div>
       </div>
     </div>

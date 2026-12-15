@@ -12,7 +12,9 @@
     searchQuery: '',
     statusFilter: 'All',
     sortBy: 'newest',
+    calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
     pendingDeleteId: null,
+    pendingDeleteEvent: null,
     lastFocusedElement: null
   };
   const APPLICATION_STATUSES = ['Applied', 'Interview', 'Offer', 'Rejected'];
@@ -63,6 +65,107 @@
     const visibleJobs = getFilteredAndSortedJobs();
     TrackrUI.renderJobs(visibleJobs, state.jobs.length);
     TrackrUI.renderKanban(state.jobs);
+    TrackrUI.renderCalendar(state.jobs, state.calendarMonth);
+    TrackrUI.renderUpcomingEvents(state.jobs);
+  }
+
+  function getActiveViewHeading() {
+    const headingIds = {
+      dashboard: 'stats-heading',
+      applications: 'jobs-heading',
+      kanban: 'kanban-view-heading',
+      calendar: 'calendar-view-heading',
+      settings: 'settings-view-heading'
+    };
+    const heading = document.getElementById(headingIds[state.activeView] || 'topbar-title');
+    if (heading && !heading.hasAttribute('tabindex')) {
+      heading.setAttribute('tabindex', '-1');
+    }
+    return heading;
+  }
+
+  function openReminderModal(trigger, eventRecord = null, defaultDate = null) {
+    if (state.jobs.length === 0) {
+      TrackrUI.showToast('Add an application before scheduling a reminder', 'danger');
+      return;
+    }
+
+    state.lastFocusedElement = trigger || getActiveViewHeading();
+    TrackrUI.openCalendarEventModal(state.jobs, eventRecord, defaultDate);
+  }
+
+  function handleCalendarContentClick(event) {
+    const eventButton = event.target.closest('[data-calendar-event]');
+    if (eventButton) {
+      const job = state.jobs.find((item) => item.id === eventButton.dataset.jobId);
+      const scheduledEvent = job && Array.isArray(job.events)
+        ? job.events.find((item) => item.id === eventButton.dataset.eventId)
+        : null;
+      if (job && scheduledEvent) {
+        openReminderModal(eventButton, { ...scheduledEvent, jobId: job.id });
+      }
+      return;
+    }
+
+    const dateButton = event.target.closest('[data-calendar-date]');
+    if (dateButton) {
+      openReminderModal(dateButton, null, dateButton.dataset.calendarDate);
+    }
+  }
+
+  function handleCalendarEventSubmit(event) {
+    event.preventDefault();
+    const jobId = document.getElementById('calendar-event-job').value;
+    const eventId = document.getElementById('calendar-event-id').value;
+    const eventData = {
+      type: document.getElementById('calendar-event-type').value,
+      date: document.getElementById('calendar-event-date').value,
+      title: document.getElementById('calendar-event-title').value.trim(),
+      notes: document.getElementById('calendar-event-notes').value.trim()
+    };
+
+    const savedEvent = eventId
+      ? TrackrStorage.updateEvent(jobId, eventId, eventData)
+      : TrackrStorage.addEvent(jobId, eventData);
+    if (!savedEvent) {
+      TrackrUI.showToast('Could not save this reminder. Check the date and try again.', 'danger');
+      return;
+    }
+
+    state.jobs = TrackrStorage.getJobs();
+    state.lastFocusedElement = getActiveViewHeading();
+    renderApp();
+    closeActiveModals();
+    TrackrUI.showToast(eventId ? 'Reminder updated' : 'Reminder added');
+  }
+
+  function handleCalendarEventDelete() {
+    const jobId = document.getElementById('calendar-event-job').value;
+    const eventId = document.getElementById('calendar-event-id').value;
+    const job = state.jobs.find((item) => item.id === jobId);
+    const scheduledEvent = job && Array.isArray(job.events)
+      ? job.events.find((item) => item.id === eventId)
+      : null;
+    if (!job || !scheduledEvent) {
+      TrackrUI.showToast('Could not find this reminder', 'danger');
+      return;
+    }
+
+    state.pendingDeleteEvent = { jobId, eventId };
+    TrackrUI.closeCalendarEventModal();
+    TrackrUI.openConfirmModal(
+      { company: job.company, role: scheduledEvent.title || scheduledEvent.type },
+      { type: scheduledEvent.type, date: scheduledEvent.date }
+    );
+  }
+
+  function changeCalendarMonth(offset) {
+    state.calendarMonth = new Date(
+      state.calendarMonth.getFullYear(),
+      state.calendarMonth.getMonth() + offset,
+      1
+    );
+    renderApp();
   }
 
   /** Saves a Kanban status change through the existing storage layer, then refreshes every view. */
@@ -276,6 +379,23 @@
    * Confirms deletion of the selected job, updates storage, and refreshes the UI.
    */
   function handleConfirmDelete() {
+    if (state.pendingDeleteEvent) {
+      const { jobId, eventId } = state.pendingDeleteEvent;
+      state.pendingDeleteEvent = null;
+      const wasDeleted = TrackrStorage.deleteEvent(jobId, eventId);
+      if (wasDeleted) {
+        state.jobs = TrackrStorage.getJobs();
+        state.lastFocusedElement = getActiveViewHeading();
+        closeActiveModals();
+        renderApp();
+        TrackrUI.showToast('Reminder deleted', 'danger');
+      } else {
+        closeActiveModals();
+        TrackrUI.showToast('Could not delete this reminder', 'danger');
+      }
+      return;
+    }
+
     if (!state.pendingDeleteId) {
       return;
     }
@@ -299,7 +419,9 @@
   function closeActiveModals() {
     TrackrUI.closeJobModal();
     TrackrUI.closeConfirmModal();
+    TrackrUI.closeCalendarEventModal();
     state.pendingDeleteId = null;
+    state.pendingDeleteEvent = null;
 
     if (state.lastFocusedElement && typeof state.lastFocusedElement.focus === 'function') {
       state.lastFocusedElement.focus();
@@ -437,17 +559,43 @@
     });
 
     // Event delegation on the job list container for Edit and Delete card buttons
-    document.getElementById('job-list').addEventListener('click', handleJobListClick);
+    const jobList = document.getElementById('job-list');
+    jobList.addEventListener('click', handleJobListClick);
+    jobList.addEventListener('click', handleCalendarContentClick);
 
     // Kanban interactions: existing edit/delete actions, accessible status menu, and drag/drop.
     const kanbanBoard = document.getElementById('kanban-board');
     kanbanBoard.addEventListener('click', handleJobListClick);
+    kanbanBoard.addEventListener('click', handleCalendarContentClick);
     kanbanBoard.addEventListener('change', handleKanbanStatusChange);
     kanbanBoard.addEventListener('dragstart', handleKanbanDragStart);
     kanbanBoard.addEventListener('dragend', handleKanbanDragEnd);
     kanbanBoard.addEventListener('dragover', handleKanbanDragOver);
     kanbanBoard.addEventListener('dragleave', handleKanbanDragLeave);
     kanbanBoard.addEventListener('drop', handleKanbanDrop);
+
+    // Calendar navigation and reminder creation/editing.
+    document.getElementById('calendar-prev-month').addEventListener('click', () => changeCalendarMonth(-1));
+    document.getElementById('calendar-next-month').addEventListener('click', () => changeCalendarMonth(1));
+    document.getElementById('calendar-today-btn').addEventListener('click', () => {
+      const today = new Date();
+      state.calendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+      renderApp();
+    });
+    document.getElementById('calendar-grid').addEventListener('click', handleCalendarContentClick);
+    document.getElementById('calendar-upcoming-list').addEventListener('click', handleCalendarContentClick);
+    document.getElementById('dashboard-reminders-list').addEventListener('click', handleCalendarContentClick);
+    document.querySelectorAll('[data-open-reminder]').forEach((button) => {
+      button.addEventListener('click', (event) => openReminderModal(event.currentTarget));
+    });
+
+    document.getElementById('calendar-event-form').addEventListener('submit', handleCalendarEventSubmit);
+    document.getElementById('calendar-event-job').addEventListener('change', (event) => {
+      TrackrUI.updateCalendarEventApplicationSummary(state.jobs, event.target.value);
+    });
+    document.getElementById('delete-calendar-event-btn').addEventListener('click', handleCalendarEventDelete);
+    document.getElementById('close-calendar-event-btn').addEventListener('click', closeActiveModals);
+    document.getElementById('cancel-calendar-event-btn').addEventListener('click', closeActiveModals);
 
     // Empty state CTA button (either opens Add Job modal or resets filters)
     document.getElementById('empty-state-action').addEventListener('click', (event) => {
@@ -490,6 +638,12 @@
       }
     });
 
+    document.getElementById('calendar-event-modal').addEventListener('click', (event) => {
+      if (event.target.dataset.modalBackdrop === 'true') {
+        closeActiveModals();
+      }
+    });
+
     // Close open modals or mobile sidebar drawer when pressing Escape
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape') {
@@ -500,8 +654,11 @@
       const confirmModalOpen = !document
         .getElementById('confirm-modal')
         .classList.contains('hidden');
+      const calendarEventModalOpen = !document
+        .getElementById('calendar-event-modal')
+        .classList.contains('hidden');
 
-      if (jobModalOpen || confirmModalOpen) {
+      if (jobModalOpen || confirmModalOpen || calendarEventModalOpen) {
         closeActiveModals();
         return;
       }

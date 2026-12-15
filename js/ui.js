@@ -25,6 +25,11 @@ const TrackrUI = (() => {
     { name: 'Rejected', slug: 'rejected', description: 'Closed applications' }
   ];
 
+  const EVENT_TYPE_META = {
+    interview: { label: 'Interview', slug: 'interview' },
+    'follow-up': { label: 'Follow-up', slug: 'follow-up' }
+  };
+
   // Metadata displayed in the sticky top navbar for each sidebar view
   const VIEW_META = {
     dashboard: {
@@ -127,6 +132,256 @@ const TrackrUI = (() => {
     });
   }
 
+  function toLocalISODate(date) {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  function isValidCalendarDate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return false;
+    }
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(0);
+    date.setFullYear(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  }
+
+  function getCalendarEvents(jobs) {
+    return jobs.flatMap((job) =>
+      (Array.isArray(job.events) ? job.events : [])
+        .filter((event) => EVENT_TYPE_META[event.type] && isValidCalendarDate(event.date))
+        .map((event) => ({ ...event, jobId: job.id, job }))
+    );
+  }
+
+  function sortCalendarEvents(events) {
+    return [...events].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.job.company.localeCompare(b.job.company)
+    );
+  }
+
+  function getNextEventForJob(job) {
+    const today = toLocalISODate(new Date());
+    const events = (Array.isArray(job.events) ? job.events : [])
+      .filter((event) => EVENT_TYPE_META[event.type] && isValidCalendarDate(event.date) && event.date >= today)
+      .map((event) => ({ ...event, jobId: job.id, job }));
+    return sortCalendarEvents(events)[0] || null;
+  }
+
+  function createJobNextEventButton(job) {
+    const event = getNextEventForJob(job);
+    if (!event) {
+      return '';
+    }
+
+    const meta = EVENT_TYPE_META[event.type];
+    const summary = event.title || meta.label;
+    const accessibleLabel = `Open ${meta.label.toLowerCase()} reminder for ${job.role} at ${job.company}, ${formatDate(event.date)}`;
+    return `
+      <button
+        type="button"
+        class="job-next-event job-next-event--${meta.slug}"
+        data-calendar-event
+        data-job-id="${escapeHtml(job.id)}"
+        data-event-id="${escapeHtml(event.id)}"
+        data-event-type="${event.type}"
+        aria-label="${escapeHtml(accessibleLabel)}"
+      >
+        <span class="job-next-event__dot" aria-hidden="true"></span>
+        <span class="job-next-event__type">${meta.label}</span>
+        <span class="job-next-event__title">${escapeHtml(summary)}</span>
+        <span class="job-next-event__date">${formatDate(event.date)}</span>
+      </button>
+    `;
+  }
+
+  function createUpcomingReminderHtml(event) {
+    const meta = EVENT_TYPE_META[event.type];
+    const safeJobId = escapeHtml(event.jobId);
+    const safeEventId = escapeHtml(event.id);
+    const safeCompany = escapeHtml(event.job.company);
+    const safeRole = escapeHtml(event.job.role);
+    const eventTitle = event.title ? escapeHtml(event.title) : safeCompany;
+    const safeDate = formatDate(event.date);
+    const accessibleLabel = `${meta.label}: ${event.title || event.job.company} at ${event.job.role}, ${safeDate}`;
+
+    return `
+      <button
+        type="button"
+        class="upcoming-reminder upcoming-reminder--${meta.slug}"
+        data-calendar-event
+        data-job-id="${safeJobId}"
+        data-event-id="${safeEventId}"
+        data-event-type="${event.type}"
+        aria-label="${escapeHtml(accessibleLabel)}"
+      >
+        <span class="upcoming-reminder__date">${safeDate}</span>
+        <span class="upcoming-reminder__main">
+          <span class="upcoming-reminder__type">${meta.label}</span>
+          <strong>${eventTitle}</strong>
+          <span class="upcoming-reminder__application">${safeCompany} · ${safeRole}</span>
+        </span>
+        <span class="upcoming-reminder__arrow" aria-hidden="true">›</span>
+      </button>
+    `;
+  }
+
+  function getUpcomingEvents(jobs) {
+    const today = toLocalISODate(new Date());
+    return sortCalendarEvents(getCalendarEvents(jobs).filter((event) => event.date >= today));
+  }
+
+  function renderUpcomingEvents(jobs) {
+    const list = document.getElementById('dashboard-reminders-list');
+    if (!list) {
+      return;
+    }
+
+    const upcoming = getUpcomingEvents(jobs).slice(0, 4);
+    list.innerHTML = upcoming.length
+      ? upcoming.map(createUpcomingReminderHtml).join('')
+      : '<div class="reminder-empty"><span class="reminder-empty__icon" aria-hidden="true">✦</span><div><strong>No upcoming reminders</strong><p>Add an interview or follow-up to keep your next step close.</p></div></div>';
+  }
+
+  function renderCalendar(jobs, displayedMonth) {
+    const grid = document.getElementById('calendar-grid');
+    const monthLabel = document.getElementById('calendar-month-label');
+    const upcomingList = document.getElementById('calendar-upcoming-list');
+    if (!grid || !monthLabel || !upcomingList) {
+      return;
+    }
+
+    const month = new Date(displayedMonth.getFullYear(), displayedMonth.getMonth(), 1);
+    const year = month.getFullYear();
+    const monthIndex = month.getMonth();
+    const today = toLocalISODate(new Date());
+    const events = sortCalendarEvents(getCalendarEvents(jobs));
+    const firstOfMonth = new Date(year, monthIndex, 1);
+    const gridStart = new Date(year, monthIndex, 1 - firstOfMonth.getDay());
+
+    monthLabel.textContent = month.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    grid.innerHTML = Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + index);
+      const dateISO = toLocalISODate(date);
+      const isOutsideMonth = date.getMonth() !== monthIndex;
+      const isToday = dateISO === today;
+      const dayEvents = events.filter((event) => event.date === dateISO);
+      const dayClass = [
+        'calendar-day',
+        isOutsideMonth ? 'is-outside-month' : '',
+        isToday ? 'is-today' : ''
+      ].filter(Boolean).join(' ');
+      const dateLabel = date.toLocaleDateString('en-US', {
+        weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'
+      });
+      const eventButtons = dayEvents.map((event) => {
+        const meta = EVENT_TYPE_META[event.type];
+        const label = event.title || event.job.company;
+        const accessibleLabel = `${meta.label}: ${label} at ${event.job.company}, ${formatDate(dateISO)}`;
+        return `
+          <button
+            type="button"
+            class="calendar-event-chip calendar-event-chip--${meta.slug}"
+            data-calendar-event
+            data-job-id="${escapeHtml(event.jobId)}"
+            data-event-id="${escapeHtml(event.id)}"
+            data-event-type="${event.type}"
+            aria-label="${escapeHtml(accessibleLabel)}"
+            title="${escapeHtml(accessibleLabel)}"
+          >
+            <span class="calendar-event-chip__dot" aria-hidden="true"></span>
+            <span>${escapeHtml(label)}</span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <div class="${dayClass}" aria-label="${escapeHtml(dateLabel)}">
+          <button
+            type="button"
+            class="calendar-day__number"
+            data-calendar-date="${dateISO}"
+            aria-label="Add a reminder on ${escapeHtml(dateLabel)}"
+            ${isToday ? 'aria-current="date"' : ''}
+          >${date.getDate()}</button>
+          <div class="calendar-day__events">${eventButtons}</div>
+        </div>
+      `;
+    }).join('');
+
+    const upcoming = getUpcomingEvents(jobs).slice(0, 8);
+    upcomingList.innerHTML = upcoming.length
+      ? upcoming.map(createUpcomingReminderHtml).join('')
+      : '<div class="reminder-empty reminder-empty--compact"><span class="reminder-empty__icon" aria-hidden="true">✦</span><div><strong>Nothing scheduled</strong><p>Your upcoming interviews and follow-ups will show here.</p></div></div>';
+  }
+
+  function updateCalendarEventApplicationSummary(jobs, jobId) {
+    const job = jobs.find((item) => item.id === jobId);
+    const company = document.getElementById('calendar-event-application-company');
+    const role = document.getElementById('calendar-event-application-role');
+    const meta = document.getElementById('calendar-event-application-meta');
+    if (!company || !role || !meta) {
+      return;
+    }
+
+    company.textContent = job ? job.company : 'Choose an application';
+    role.textContent = job ? job.role : 'Your reminder will be linked to this job.';
+    meta.textContent = job
+      ? [job.status, job.location].filter(Boolean).join(' · ')
+      : '';
+  }
+
+  function openCalendarEventModal(jobs, eventRecord = null, defaultDate = null) {
+    const modal = document.getElementById('calendar-event-modal');
+    const form = document.getElementById('calendar-event-form');
+    const jobSelect = document.getElementById('calendar-event-job');
+    const eventIdInput = document.getElementById('calendar-event-id');
+    const title = document.getElementById('calendar-event-form-title');
+    const saveButton = document.getElementById('save-calendar-event-btn');
+    const deleteButton = document.getElementById('delete-calendar-event-btn');
+
+    if (!modal || !form || jobs.length === 0) {
+      return false;
+    }
+
+    form.reset();
+    jobSelect.innerHTML = jobs.map((job) => {
+      const label = `${job.company} · ${job.role}`;
+      return `<option value="${escapeHtml(job.id)}">${escapeHtml(label)}</option>`;
+    }).join('');
+
+    const selectedJobId = eventRecord ? eventRecord.jobId : jobs[0].id;
+    jobSelect.value = selectedJobId;
+    jobSelect.disabled = Boolean(eventRecord);
+    eventIdInput.value = eventRecord ? eventRecord.id : '';
+    document.getElementById('calendar-event-type').value = eventRecord ? eventRecord.type : 'interview';
+    document.getElementById('calendar-event-date').value = eventRecord
+      ? eventRecord.date
+      : (isValidCalendarDate(defaultDate) ? defaultDate : toLocalISODate(new Date()));
+    document.getElementById('calendar-event-title').value = eventRecord ? eventRecord.title : '';
+    document.getElementById('calendar-event-notes').value = eventRecord ? eventRecord.notes : '';
+    title.textContent = eventRecord ? 'Edit reminder' : 'Schedule a reminder';
+    saveButton.textContent = eventRecord ? 'Save changes' : 'Save reminder';
+    deleteButton.classList.toggle('hidden', !eventRecord);
+    updateCalendarEventApplicationSummary(jobs, selectedJobId);
+
+    modal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    document.getElementById(eventRecord ? 'calendar-event-date' : 'calendar-event-job').focus();
+    return true;
+  }
+
+  function closeCalendarEventModal() {
+    const modal = document.getElementById('calendar-event-modal');
+    if (modal) {
+      modal.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+  }
+
   /**
    * Switches the active SaaS workspace view and updates sidebar/topbar states.
    */
@@ -154,6 +409,7 @@ const TrackrUI = (() => {
 
     // Show only the sections belonging to the active view
     const statsSection = document.getElementById('stats-section');
+    const remindersSection = document.getElementById('dashboard-reminders-section');
     const appsSection = document.getElementById('applications-section');
     const kanbanView = document.getElementById('view-kanban');
     const calendarView = document.getElementById('view-calendar');
@@ -161,6 +417,9 @@ const TrackrUI = (() => {
 
     if (statsSection) {
       statsSection.classList.toggle('hidden', resolvedView !== 'dashboard');
+    }
+    if (remindersSection) {
+      remindersSection.classList.toggle('hidden', resolvedView !== 'dashboard');
     }
     if (appsSection) {
       appsSection.classList.toggle(
@@ -283,6 +542,7 @@ const TrackrUI = (() => {
     const safeUrl = getSafeUrl(job.link);
     const badgeClasses = STATUS_BADGE_CLASSES[job.status] || STATUS_BADGE_CLASSES.Applied;
     const safeStatus = escapeHtml(job.status);
+    const nextEventHtml = createJobNextEventButton(job);
 
     const linkHtml = safeUrl
       ? `<a
@@ -371,6 +631,8 @@ const TrackrUI = (() => {
               <dd class="truncate">${linkHtml}</dd>
             </div>
           </dl>
+
+          ${nextEventHtml}
 
           <!-- Notes -->
           ${notesHtml}
@@ -510,6 +772,7 @@ const TrackrUI = (() => {
     const safeStatus = escapeHtml(status.name);
     const safeDate = formatDate(job.dateApplied);
     const safeUrl = getSafeUrl(job.link);
+    const nextEventHtml = createJobNextEventButton(job);
     const statusOptions = KANBAN_STATUSES.map(
       (option) => `<option value="${option.name}"${option.name === status.name ? ' selected' : ''}>${option.name}</option>`
     ).join('');
@@ -536,6 +799,7 @@ const TrackrUI = (() => {
           <span>Applied ${safeDate}</span>
           ${postingLink}
         </div>
+        ${nextEventHtml}
         <div class="kanban-card__actions">
           <label class="sr-only" for="kanban-status-${safeId}">Change status for ${safeRole} at ${safeCompany}</label>
           <select id="kanban-status-${safeId}" data-action="change-status" data-id="${safeId}" aria-label="Change status for ${safeRole} at ${safeCompany}">
@@ -652,10 +916,21 @@ const TrackrUI = (() => {
   /**
    * Opens the custom Delete Confirmation modal with details about the selected job.
    */
-  function openConfirmModal(job) {
+  function openConfirmModal(job, reminderDetails = null) {
     const modal = document.getElementById('confirm-modal');
+    const titleEl = document.getElementById('confirm-modal-title');
     const messageEl = document.getElementById('confirm-modal-message');
-    messageEl.textContent = `Are you sure you want to delete "${job.role}" at "${job.company}"? This action cannot be undone.`;
+    const confirmButton = document.getElementById('confirm-delete-btn');
+    if (reminderDetails) {
+      const eventType = EVENT_TYPE_META[reminderDetails.type]?.label || 'reminder';
+      titleEl.textContent = 'Delete reminder?';
+      messageEl.textContent = `Delete the ${eventType.toLowerCase()} "${job.role}" for "${job.company}" on ${formatDate(reminderDetails.date)}? This action cannot be undone.`;
+      confirmButton.textContent = 'Delete reminder';
+    } else {
+      titleEl.textContent = 'Delete Application?';
+      messageEl.textContent = `Are you sure you want to delete "${job.role}" at "${job.company}"? This action cannot be undone.`;
+      confirmButton.textContent = 'Delete';
+    }
     modal.classList.remove('hidden');
     document.body.classList.add('overflow-hidden');
     document.getElementById('confirm-delete-btn').focus();
@@ -742,6 +1017,11 @@ const TrackrUI = (() => {
     renderStats,
     renderJobs,
     renderKanban,
+    renderCalendar,
+    renderUpcomingEvents,
+    openCalendarEventModal,
+    closeCalendarEventModal,
+    updateCalendarEventApplicationSummary,
     openJobModal,
     closeJobModal,
     showFormErrors,

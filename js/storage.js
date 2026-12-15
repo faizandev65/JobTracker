@@ -9,6 +9,7 @@ const TrackrStorage = (() => {
   const JOBS_STORAGE_KEY = 'jobtrackr_jobs_v1';
   const THEME_STORAGE_KEY = 'jobtrackr_theme_v1';
   const VALID_STATUSES = ['Applied', 'Interview', 'Offer', 'Rejected'];
+  const VALID_EVENT_TYPES = ['interview', 'follow-up'];
 
   /**
    * Generates a unique ID for each job application.
@@ -20,6 +21,37 @@ const TrackrStorage = (() => {
       return crypto.randomUUID();
     }
     return `job_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+  }
+
+  function isValidISODate(value) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return false;
+    }
+
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(0);
+    date.setFullYear(year, month - 1, day);
+    return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  }
+
+  function normalizeEvent(rawEvent) {
+    if (!rawEvent || typeof rawEvent !== 'object') {
+      return null;
+    }
+
+    const type = VALID_EVENT_TYPES.includes(rawEvent.type) ? rawEvent.type : null;
+    const date = String(rawEvent.date || '').trim();
+    if (!type || !isValidISODate(date)) {
+      return null;
+    }
+
+    return {
+      id: typeof rawEvent.id === 'string' && rawEvent.id.trim() ? rawEvent.id : generateId(),
+      type,
+      date,
+      title: String(rawEvent.title || '').trim(),
+      notes: String(rawEvent.notes || '').trim()
+    };
   }
 
   /**
@@ -94,7 +126,10 @@ const TrackrStorage = (() => {
       link: String(rawJob.link || '').trim(),
       status,
       dateApplied: String(rawJob.dateApplied || '').trim(),
-      notes: String(rawJob.notes || '').trim()
+      notes: String(rawJob.notes || '').trim(),
+      events: Array.isArray(rawJob.events)
+        ? rawJob.events.map(normalizeEvent).filter(Boolean)
+        : []
     };
   }
 
@@ -192,6 +227,58 @@ const TrackrStorage = (() => {
     return true;
   }
 
+  /** Adds an interview or follow-up reminder to an application without changing storage keys. */
+  function addEvent(jobId, eventData) {
+    const jobs = getJobs();
+    const job = jobs.find((item) => item.id === jobId);
+    const event = normalizeEvent({ ...eventData, id: generateId() });
+    if (!job || !event) {
+      return null;
+    }
+
+    job.events.push(event);
+    return saveJobs(jobs) ? event : null;
+  }
+
+  /** Updates one scheduled event while retaining its ID and the parent application. */
+  function updateEvent(jobId, eventId, updatedData) {
+    const jobs = getJobs();
+    const job = jobs.find((item) => item.id === jobId);
+    if (!job) {
+      return null;
+    }
+
+    const eventIndex = job.events.findIndex((event) => event.id === eventId);
+    if (eventIndex === -1) {
+      return null;
+    }
+
+    const updatedEvent = normalizeEvent({ ...job.events[eventIndex], ...updatedData, id: eventId });
+    if (!updatedEvent) {
+      return null;
+    }
+
+    job.events[eventIndex] = updatedEvent;
+    return saveJobs(jobs) ? updatedEvent : null;
+  }
+
+  /** Removes a reminder from its application and persists the remaining data. */
+  function deleteEvent(jobId, eventId) {
+    const jobs = getJobs();
+    const job = jobs.find((item) => item.id === jobId);
+    if (!job) {
+      return false;
+    }
+
+    const remainingEvents = job.events.filter((event) => event.id !== eventId);
+    if (remainingEvents.length === job.events.length) {
+      return false;
+    }
+
+    job.events = remainingEvents;
+    return saveJobs(jobs);
+  }
+
   /**
    * Reads the user's saved color theme ('dark' or 'light') from localStorage.
    * Returns null if no preference has been saved yet.
@@ -223,6 +310,9 @@ const TrackrStorage = (() => {
     addJob,
     updateJob,
     deleteJob,
+    addEvent,
+    updateEvent,
+    deleteEvent,
     getTheme,
     saveTheme
   };
