@@ -10,6 +10,7 @@ const TrackrStorage = (() => {
   const THEME_STORAGE_KEY = 'jobtrackr_theme_v1';
   const VALID_STATUSES = ['Applied', 'Interview', 'Offer', 'Rejected'];
   const VALID_EVENT_TYPES = ['interview', 'follow-up'];
+  const VALID_INTERVIEW_RESULTS = ['Pending', 'Passed', 'Failed'];
 
   /**
    * Generates a unique ID for each job application.
@@ -50,8 +51,37 @@ const TrackrStorage = (() => {
       type,
       date,
       title: String(rawEvent.title || '').trim(),
-      notes: String(rawEvent.notes || '').trim()
+      notes: String(rawEvent.notes || '').trim(),
+      ...(typeof rawEvent.sourceInterviewId === 'string' ? { sourceInterviewId: rawEvent.sourceInterviewId } : {})
     };
+  }
+
+  function normalizeInterview(rawInterview) {
+    if (!rawInterview || typeof rawInterview !== 'object') return null;
+    const result = VALID_INTERVIEW_RESULTS.includes(rawInterview.result) ? rawInterview.result : 'Pending';
+    return {
+      id: typeof rawInterview.id === 'string' && rawInterview.id.trim() ? rawInterview.id : generateId(),
+      roundName: String(rawInterview.roundName || '').trim(),
+      type: String(rawInterview.type || '').trim(),
+      dateTime: String(rawInterview.dateTime || '').trim(),
+      feedback: String(rawInterview.feedback || '').trim(),
+      result
+    };
+  }
+
+  function normalizeActivity(item) {
+    if (!item || typeof item !== 'object') return null;
+    return {
+      id: typeof item.id === 'string' && item.id.trim() ? item.id : generateId(),
+      type: String(item.type || 'note').trim(),
+      label: String(item.label || 'Application updated').trim(),
+      details: String(item.details || '').trim(),
+      at: String(item.at || new Date().toISOString())
+    };
+  }
+
+  function createActivity(type, label, details = '') {
+    return { id: generateId(), type, label, details, at: new Date().toISOString() };
   }
 
   /**
@@ -129,6 +159,23 @@ const TrackrStorage = (() => {
       notes: String(rawJob.notes || '').trim(),
       events: Array.isArray(rawJob.events)
         ? rawJob.events.map(normalizeEvent).filter(Boolean)
+        : [],
+      recruiterName: String(rawJob.recruiterName || '').trim(),
+      recruiterEmail: String(rawJob.recruiterEmail || '').trim(),
+      recruiterPhone: String(rawJob.recruiterPhone || '').trim(),
+      recruiterLinkedIn: String(rawJob.recruiterLinkedIn || '').trim(),
+      companyWebsite: String(rawJob.companyWebsite || '').trim(),
+      companyLocation: String(rawJob.companyLocation || '').trim(),
+      jobDescription: String(rawJob.jobDescription || '').trim(),
+      jobSource: String(rawJob.jobSource || '').trim(),
+      expectedSalary: String(rawJob.expectedSalary || '').trim(),
+      offeredSalary: String(rawJob.offeredSalary || '').trim(),
+      noticePeriod: String(rawJob.noticePeriod || '').trim(),
+      interviews: Array.isArray(rawJob.interviews)
+        ? rawJob.interviews.map(normalizeInterview).filter(Boolean)
+        : [],
+      activity: Array.isArray(rawJob.activity)
+        ? rawJob.activity.map(normalizeActivity).filter(Boolean)
         : []
     };
   }
@@ -158,7 +205,7 @@ const TrackrStorage = (() => {
 
       // First-ever load: no entry exists yet in localStorage
       if (rawValue === null) {
-        const sampleJobs = getSampleJobs();
+        const sampleJobs = getSampleJobs().map(normalizeJob).filter(Boolean);
         saveJobs(sampleJobs);
         return sampleJobs;
       }
@@ -184,7 +231,8 @@ const TrackrStorage = (() => {
     const jobs = getJobs();
     const newJob = normalizeJob({
       ...jobData,
-      id: generateId()
+      id: generateId(),
+      activity: [...(Array.isArray(jobData.activity) ? jobData.activity : []), createActivity('created', 'Application created')]
     });
     const updatedJobs = [newJob, ...jobs];
     saveJobs(updatedJobs);
@@ -201,7 +249,28 @@ const TrackrStorage = (() => {
 
     const updatedJobs = jobs.map((job) => {
       if (job.id === id) {
-        updatedJob = normalizeJob({ ...job, ...updatedData, id: job.id });
+        const additions = [];
+        if (updatedData.status && updatedData.status !== job.status) {
+          additions.push(createActivity('status', `Status changed to ${updatedData.status}`, `${job.status} → ${updatedData.status}`));
+        }
+        if (Object.prototype.hasOwnProperty.call(updatedData, 'offeredSalary') && updatedData.offeredSalary !== job.offeredSalary) {
+          additions.push(createActivity('offer', 'Offer details updated', updatedData.offeredSalary ? `Offered salary: ${updatedData.offeredSalary}` : 'Offered salary removed'));
+        }
+        if (Array.isArray(updatedData.interviews)) {
+          updatedData.interviews.forEach((interview) => {
+            const previous = job.interviews.find((item) => item.id === interview.id);
+            if (!previous) additions.push(createActivity('interview', 'Interview scheduled', `${interview.roundName || 'Interview round'}${interview.dateTime ? ` · ${interview.dateTime}` : ''}`));
+            else {
+              if (previous.dateTime !== interview.dateTime) additions.push(createActivity('interview', interview.dateTime ? 'Interview rescheduled' : 'Interview date cleared', `${interview.roundName || 'Interview round'}${interview.dateTime ? ` · ${interview.dateTime}` : ''}`));
+              if (previous.result !== interview.result) additions.push(createActivity('interview', `Interview result: ${interview.result}`, interview.roundName || 'Interview round'));
+            }
+          });
+          job.interviews.forEach((interview) => {
+            if (!updatedData.interviews.some((item) => item.id === interview.id)) additions.push(createActivity('interview', 'Interview round removed', interview.roundName || 'Interview round'));
+          });
+        }
+        const activity = [...job.activity, ...additions];
+        updatedJob = normalizeJob({ ...job, ...updatedData, activity, id: job.id });
         return updatedJob;
       }
       return job;
@@ -237,6 +306,7 @@ const TrackrStorage = (() => {
     }
 
     job.events.push(event);
+    job.activity.push(createActivity(event.type === 'interview' ? 'interview' : 'follow-up', event.type === 'interview' ? 'Interview scheduled' : 'Follow-up scheduled', `${event.title || 'Reminder'} · ${event.date}`));
     return saveJobs(jobs) ? event : null;
   }
 
@@ -253,12 +323,16 @@ const TrackrStorage = (() => {
       return null;
     }
 
-    const updatedEvent = normalizeEvent({ ...job.events[eventIndex], ...updatedData, id: eventId });
+    const previousEvent = job.events[eventIndex];
+    const updatedEvent = normalizeEvent({ ...previousEvent, ...updatedData, id: eventId });
     if (!updatedEvent) {
       return null;
     }
 
     job.events[eventIndex] = updatedEvent;
+    if (updatedEvent.type === 'interview' && !updatedEvent.sourceInterviewId && updatedEvent.date !== previousEvent.date) {
+      job.activity.push(createActivity('interview', 'Interview rescheduled', `${updatedEvent.title || 'Interview'} · ${updatedEvent.date}`));
+    }
     return saveJobs(jobs) ? updatedEvent : null;
   }
 
@@ -270,12 +344,14 @@ const TrackrStorage = (() => {
       return false;
     }
 
+    const deletedEvent = job.events.find((event) => event.id === eventId);
     const remainingEvents = job.events.filter((event) => event.id !== eventId);
     if (remainingEvents.length === job.events.length) {
       return false;
     }
 
     job.events = remainingEvents;
+    if (deletedEvent && !deletedEvent.sourceInterviewId) job.activity.push(createActivity('event', 'Reminder deleted', deletedEvent.title || deletedEvent.type));
     return saveJobs(jobs);
   }
 

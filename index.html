@@ -49,10 +49,10 @@
       };
     </script>
 
-    <link rel="stylesheet" href="css/style.css?v=7" />
-    <script src="js/storage.js?v=6" defer></script>
-    <script src="js/ui.js?v=7" defer></script>
-    <script src="js/app.js?v=7" defer></script>
+    <link rel="stylesheet" href="css/style.css?v=8" />
+    <script src="js/storage.js?v=8" defer></script>
+    <script src="js/ui.js?v=8" defer></script>
+    <script src="js/app.js?v=8" defer></script>
   </head>
 
   <body
@@ -1211,6 +1211,23 @@
               ></p>
             </div>
 
+            <div class="application-form-section">
+              <div class="application-form-section__heading"><strong>Recruiter &amp; company details</strong><span>Optional contact and role context</span></div>
+              <div class="application-form-grid">
+                <label>Recruiter name<input id="job-recruiterName" name="recruiterName" type="text" autocomplete="name" placeholder="Alex Morgan" /></label>
+                <label>Recruiter email<input id="job-recruiterEmail" name="recruiterEmail" type="email" autocomplete="email" placeholder="alex@company.com" /><p id="error-recruiterEmail" role="alert" class="hidden form-detail-error"></p></label>
+                <label>Recruiter phone<input id="job-recruiterPhone" name="recruiterPhone" type="tel" autocomplete="tel" placeholder="+1 555 010 2020" /></label>
+                <label>Recruiter LinkedIn<input id="job-recruiterLinkedIn" name="recruiterLinkedIn" type="url" placeholder="https://linkedin.com/in/..." /><p id="error-recruiterLinkedIn" role="alert" class="hidden form-detail-error"></p></label>
+                <label>Company website<input id="job-companyWebsite" name="companyWebsite" type="url" placeholder="https://company.com" /><p id="error-companyWebsite" role="alert" class="hidden form-detail-error"></p></label>
+                <label>Company location<input id="job-companyLocation" name="companyLocation" type="text" placeholder="City, country or remote" /></label>
+                <label>Job source<select id="job-jobSource" name="jobSource"><option value="">Select source</option><option>LinkedIn</option><option>Naukri</option><option>Indeed</option><option>Referral</option><option>Other</option></select></label>
+                <label>Expected salary<input id="job-expectedSalary" name="expectedSalary" type="text" placeholder="e.g. $120k–$140k" /></label>
+                <label>Offered salary<input id="job-offeredSalary" name="offeredSalary" type="text" placeholder="e.g. $132k base" /></label>
+                <label>Notice period<input id="job-noticePeriod" name="noticePeriod" type="text" placeholder="e.g. 30 days" /></label>
+                <label class="application-form-grid__wide">Job description<textarea id="job-jobDescription" name="jobDescription" rows="3" placeholder="Role summary, requirements, and notes"></textarea></label>
+              </div>
+            </div>
+
             <!-- Notes -->
             <div>
               <label
@@ -1250,6 +1267,18 @@
           </form>
         </div>
       </div>
+    </div>
+
+    <!-- Application details, interview rounds and activity history -->
+    <div id="application-details-modal" class="application-details-modal hidden" role="dialog" aria-modal="true" aria-labelledby="application-details-title">
+      <div class="application-details-backdrop" data-details-close="true"></div>
+      <section class="application-details-panel">
+        <header class="application-details-header">
+          <div><p class="application-details-eyebrow">Application workspace</p><h2 id="application-details-title">Application details</h2></div>
+          <div class="application-details-header__actions"><button type="button" id="application-details-edit" class="details-primary-action">Edit application</button><button type="button" id="application-details-close" class="details-close-action" aria-label="Close details">×</button></div>
+        </header>
+        <div id="application-details-content" class="application-details-content"></div>
+      </section>
     </div>
 
     <!-- Custom Delete Confirmation Modal -->

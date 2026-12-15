@@ -127,12 +127,30 @@
       notes: document.getElementById('calendar-event-notes').value.trim()
     };
 
+    const previousEvent = eventId
+      ? state.jobs.find((job) => job.id === jobId)?.events.find((item) => item.id === eventId)
+      : null;
     const savedEvent = eventId
       ? TrackrStorage.updateEvent(jobId, eventId, eventData)
       : TrackrStorage.addEvent(jobId, eventData);
     if (!savedEvent) {
       TrackrUI.showToast('Could not save this reminder. Check the date and try again.', 'danger');
       return;
+    }
+
+    if (previousEvent && previousEvent.sourceInterviewId) {
+      const job = TrackrStorage.getJobs().find((item) => item.id === jobId);
+      const round = job && job.interviews.find((item) => item.id === previousEvent.sourceInterviewId);
+      if (job && round) {
+        const time = round.dateTime.includes('T') ? round.dateTime.split('T')[1] : '09:00';
+        const interviews = job.interviews.map((item) => item.id === round.id ? {
+          ...item,
+          roundName: eventData.title || item.roundName,
+          dateTime: `${eventData.date}T${time}`,
+          feedback: eventData.notes || item.feedback
+        } : item);
+        TrackrStorage.updateJob(jobId, { interviews });
+      }
     }
 
     state.jobs = TrackrStorage.getJobs();
@@ -154,7 +172,7 @@
       return;
     }
 
-    state.pendingDeleteEvent = { jobId, eventId };
+    state.pendingDeleteEvent = { jobId, eventId, sourceInterviewId: scheduledEvent.sourceInterviewId || null };
     TrackrUI.closeCalendarEventModal();
     TrackrUI.openConfirmModal(
       { company: job.company, role: scheduledEvent.title || scheduledEvent.type },
@@ -302,6 +320,19 @@
       }
     }
 
+    if (data.recruiterEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.recruiterEmail)) {
+      errors.recruiterEmail = 'Enter a valid recruiter email address.';
+    }
+    ['companyWebsite', 'recruiterLinkedIn'].forEach((field) => {
+      if (!data[field]) return;
+      try {
+        const parsed = new URL(data[field]);
+        if (!['http:', 'https:'].includes(parsed.protocol)) errors[field] = 'Enter a valid http or https link.';
+      } catch (error) {
+        errors[field] = 'Enter a valid web address starting with https://.';
+      }
+    });
+
     return errors;
   }
 
@@ -318,7 +349,18 @@
       link: document.getElementById('job-link').value.trim(),
       dateApplied: document.getElementById('job-dateApplied').value.trim(),
       status: document.getElementById('job-status').value,
-      notes: document.getElementById('job-notes').value.trim()
+      notes: document.getElementById('job-notes').value.trim(),
+      recruiterName: document.getElementById('job-recruiterName').value.trim(),
+      recruiterEmail: document.getElementById('job-recruiterEmail').value.trim(),
+      recruiterPhone: document.getElementById('job-recruiterPhone').value.trim(),
+      recruiterLinkedIn: document.getElementById('job-recruiterLinkedIn').value.trim(),
+      companyWebsite: document.getElementById('job-companyWebsite').value.trim(),
+      companyLocation: document.getElementById('job-companyLocation').value.trim(),
+      jobDescription: document.getElementById('job-jobDescription').value.trim(),
+      jobSource: document.getElementById('job-jobSource').value,
+      expectedSalary: document.getElementById('job-expectedSalary').value.trim(),
+      offeredSalary: document.getElementById('job-offeredSalary').value.trim(),
+      noticePeriod: document.getElementById('job-noticePeriod').value.trim()
     };
   }
 
@@ -372,6 +414,8 @@
 
     if (action === 'edit') {
       TrackrUI.openJobModal(targetJob);
+    } else if (action === 'details') {
+      TrackrUI.renderApplicationDetails(targetJob);
     } else if (action === 'delete') {
       state.pendingDeleteId = id;
       TrackrUI.openConfirmModal(targetJob);
@@ -383,10 +427,14 @@
    */
   function handleConfirmDelete() {
     if (state.pendingDeleteEvent) {
-      const { jobId, eventId } = state.pendingDeleteEvent;
+      const { jobId, eventId, sourceInterviewId } = state.pendingDeleteEvent;
       state.pendingDeleteEvent = null;
       const wasDeleted = TrackrStorage.deleteEvent(jobId, eventId);
       if (wasDeleted) {
+        if (sourceInterviewId) {
+          const job = TrackrStorage.getJobs().find((item) => item.id === jobId);
+          if (job) TrackrStorage.updateJob(jobId, { interviews: job.interviews.map((round) => round.id === sourceInterviewId ? { ...round, dateTime: '' } : round) });
+        }
         state.jobs = TrackrStorage.getJobs();
         state.lastFocusedElement = getActiveViewHeading();
         closeActiveModals();
@@ -423,6 +471,7 @@
     TrackrUI.closeJobModal();
     TrackrUI.closeConfirmModal();
     TrackrUI.closeCalendarEventModal();
+    TrackrUI.closeApplicationDetails();
     state.pendingDeleteId = null;
     state.pendingDeleteEvent = null;
 
@@ -594,6 +643,107 @@
 
     document.getElementById('calendar-event-form').addEventListener('submit', handleCalendarEventSubmit);
 
+    const detailsModal = document.getElementById('application-details-modal');
+    const detailsContent = document.getElementById('application-details-content');
+    const refreshApplicationDetails = (jobId) => {
+      state.jobs = TrackrStorage.getJobs();
+      renderApp();
+      const latest = state.jobs.find((job) => job.id === jobId);
+      if (latest) TrackrUI.renderApplicationDetails(latest);
+    };
+    document.getElementById('application-details-close').addEventListener('click', () => {
+      TrackrUI.closeApplicationDetails();
+    });
+    document.getElementById('application-details-edit').addEventListener('click', (event) => {
+      const job = state.jobs.find((item) => item.id === event.currentTarget.dataset.id);
+      if (!job) return;
+      state.lastFocusedElement = event.currentTarget;
+      TrackrUI.closeApplicationDetails();
+      TrackrUI.openJobModal(job);
+    });
+    detailsModal.addEventListener('click', (event) => {
+      if (event.target.dataset.detailsClose === 'true') TrackrUI.closeApplicationDetails();
+    });
+    detailsContent.addEventListener('click', (event) => {
+      const editRound = event.target.closest('[data-interview-edit]');
+      if (editRound) {
+        const job = state.jobs.find((item) => item.id === document.getElementById('application-details-edit').dataset.id);
+        const round = job && job.interviews.find((item) => item.id === editRound.dataset.interviewEdit);
+        const form = document.getElementById('details-interview-form');
+        if (!round || !form) return;
+        form.elements.interviewId.value = round.id;
+        form.elements.roundName.value = round.roundName;
+        form.elements.type.value = [...form.elements.type.options].some((option) => option.value === round.type)
+          ? round.type
+          : 'Other';
+        form.elements.dateTime.value = round.dateTime;
+        form.elements.result.value = round.result;
+        form.elements.feedback.value = round.feedback;
+        form.querySelector('[data-interview-cancel]').classList.remove('hidden');
+        form.querySelector('button[type="submit"]').textContent = 'Update interview round';
+        form.elements.roundName.focus();
+        return;
+      }
+      if (event.target.closest('[data-interview-cancel]')) {
+        document.getElementById('details-interview-form').reset();
+        document.getElementById('details-interview-form').querySelector('[data-interview-cancel]').classList.add('hidden');
+        document.getElementById('details-interview-form').querySelector('button[type="submit"]').textContent = 'Save interview round';
+        return;
+      }
+      const deleteRound = event.target.closest('[data-interview-delete]');
+      if (deleteRound) {
+        const jobId = document.getElementById('application-details-edit').dataset.id;
+        const job = state.jobs.find((item) => item.id === jobId);
+        if (!job) return;
+        const remaining = job.interviews.filter((item) => item.id !== deleteRound.dataset.interviewDelete);
+        const events = job.events.filter((item) => item.sourceInterviewId !== deleteRound.dataset.interviewDelete);
+        TrackrStorage.updateJob(jobId, { interviews: remaining, events });
+        refreshApplicationDetails(jobId);
+        TrackrUI.showToast('Interview round deleted');
+        return;
+      }
+      const editApplication = event.target.closest('button[data-action="edit"]');
+      if (editApplication) {
+        const job = state.jobs.find((item) => item.id === editApplication.dataset.id);
+        if (job) {
+          state.lastFocusedElement = document.getElementById('application-details-edit');
+          TrackrUI.closeApplicationDetails();
+          TrackrUI.openJobModal(job);
+        }
+      }
+    });
+    detailsContent.addEventListener('submit', (event) => {
+      if (event.target.id !== 'details-interview-form') return;
+      event.preventDefault();
+      const form = event.target;
+      const jobId = document.getElementById('application-details-edit').dataset.id;
+      const job = state.jobs.find((item) => item.id === jobId);
+      const roundName = form.elements.roundName.value.trim();
+      if (!job || !roundName) return;
+      const interview = {
+        id: form.elements.interviewId.value || `round_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        roundName,
+        type: form.elements.type.value,
+        dateTime: form.elements.dateTime.value,
+        result: form.elements.result.value,
+        feedback: form.elements.feedback.value.trim()
+      };
+      const nextInterviews = [...job.interviews];
+      const index = nextInterviews.findIndex((item) => item.id === interview.id);
+      if (index >= 0) nextInterviews[index] = interview;
+      else nextInterviews.push(interview);
+      const nextEvents = job.events.filter((item) => item.sourceInterviewId !== interview.id);
+      if (interview.dateTime) {
+        nextEvents.push({ id: `interview_${interview.id}`, type: 'interview', date: interview.dateTime.slice(0, 10), title: interview.roundName, notes: interview.feedback, sourceInterviewId: interview.id });
+      }
+      if (!TrackrStorage.updateJob(jobId, { interviews: nextInterviews, events: nextEvents })) {
+        TrackrUI.showToast('Could not save this interview round', 'danger');
+        return;
+      }
+      refreshApplicationDetails(jobId);
+      TrackrUI.showToast(index >= 0 ? 'Interview round updated' : 'Interview scheduled');
+    });
+
     const analyticsPreset = document.getElementById('analytics-range-preset');
     analyticsPreset.addEventListener('change', (event) => {
       state.analyticsRange = { preset: event.target.value, from: '', to: '' };
@@ -638,7 +788,7 @@
     });
 
     // Clear inline field validation errors as soon as the user corrects input
-    ['company', 'role', 'dateApplied', 'link'].forEach((fieldName) => {
+    ['company', 'role', 'dateApplied', 'link', 'recruiterEmail', 'companyWebsite', 'recruiterLinkedIn'].forEach((fieldName) => {
       const input = document.getElementById(`job-${fieldName}`);
       if (input) {
         input.addEventListener('input', () => TrackrUI.clearSingleFieldError(fieldName));
@@ -690,6 +840,12 @@
 
       if (jobModalOpen || confirmModalOpen || calendarEventModalOpen) {
         closeActiveModals();
+        return;
+      }
+
+      const detailsModalOpen = !document.getElementById('application-details-modal').classList.contains('hidden');
+      if (detailsModalOpen) {
+        TrackrUI.closeApplicationDetails();
         return;
       }
 

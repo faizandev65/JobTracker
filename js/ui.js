@@ -808,6 +808,7 @@ const TrackrUI = (() => {
 
         <!-- Card Footer: Edit and Delete Action Buttons (handled via event delegation) -->
         <div class="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2">
+          <button type="button" data-action="details" data-id="${safeId}" aria-label="View details for ${safeRole} at ${safeCompany}" class="application-details-trigger">Details</button>
           <button
             type="button"
             data-action="edit"
@@ -969,6 +970,7 @@ const TrackrUI = (() => {
         </div>
         ${nextEventHtml}
         <div class="kanban-card__actions">
+          <button type="button" data-action="details" data-id="${safeId}" aria-label="View details for ${safeRole} at ${safeCompany}">Details</button>
           <label class="sr-only" for="kanban-status-${safeId}">Change status for ${safeRole} at ${safeCompany}</label>
           <select id="kanban-status-${safeId}" data-action="change-status" data-id="${safeId}" aria-label="Change status for ${safeRole} at ${safeCompany}">
             ${statusOptions}
@@ -996,11 +998,58 @@ const TrackrUI = (() => {
     }
   }
 
+  function formatActivityDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? escapeHtml(value) : new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  }
+
+  function renderApplicationDetails(job) {
+    const modal = document.getElementById('application-details-modal');
+    const content = document.getElementById('application-details-content');
+    if (!modal || !content || !job) return;
+    document.getElementById('application-details-title').textContent = `${job.role} · ${job.company}`;
+    document.getElementById('application-details-edit').dataset.id = job.id;
+    const field = (label, value, link = false) => {
+      const safe = escapeHtml(value || '—');
+      const safeUrl = link && value ? getSafeUrl(value) : null;
+      return `<div class="details-field"><span>${label}</span><strong>${safeUrl ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${safe}</a>` : safe}</strong></div>`;
+    };
+    const interviews = Array.isArray(job.interviews) ? job.interviews : [];
+    const results = { Pending: 'pending', Passed: 'passed', Failed: 'failed' };
+    const interviewRows = interviews.length ? interviews.slice().sort((a,b)=>(a.dateTime||'').localeCompare(b.dateTime||'')).map((round) => `
+      <article class="details-interview-card">
+        <div class="details-interview-card__top"><div><strong>${escapeHtml(round.roundName || 'Interview round')}</strong><span>${escapeHtml(round.type || 'Interview')}${round.dateTime ? ` · ${formatActivityDate(round.dateTime)}` : ''}</span></div><span class="details-result details-result--${results[round.result] || 'pending'}">${escapeHtml(round.result || 'Pending')}</span></div>
+        ${round.feedback ? `<p>${escapeHtml(round.feedback)}</p>` : '<p class="details-muted">No feedback recorded yet.</p>'}
+        <div class="details-interview-actions"><button type="button" data-interview-edit="${escapeHtml(round.id)}">Edit round</button><button type="button" data-interview-delete="${escapeHtml(round.id)}">Delete</button></div>
+      </article>`).join('') : '<div class="details-empty">No interview rounds yet. Add the first one below.</div>';
+    const activity = (Array.isArray(job.activity) ? job.activity : []).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+    const timeline = activity.length ? activity.map((item)=>`<li class="details-timeline-item details-timeline-item--${escapeHtml(item.type)}"><span class="details-timeline-dot"></span><div><strong>${escapeHtml(item.label)}</strong>${item.details ? `<p>${escapeHtml(item.details)}</p>` : ''}<time>${formatActivityDate(item.at)}</time></div></li>`).join('') : '<li class="details-empty">No activity recorded yet.</li>';
+    const notesSection = job.notes ? `<div class="details-section"><h3>Application notes</h3><p class="details-notes">${escapeHtml(job.notes)}</p></div>` : '';
+    content.innerHTML = `
+      <div class="details-hero"><div><span class="details-status">${escapeHtml(job.status)}</span><h3>${escapeHtml(job.role)}</h3><p>${escapeHtml(job.company)} · Applied ${formatDate(job.dateApplied)}</p></div><button type="button" class="details-primary-action" data-action="edit" data-id="${escapeHtml(job.id)}">Edit application</button></div>
+      <div class="details-section"><h3>Company &amp; role</h3><div class="details-fields">${field('Company location',job.companyLocation || job.location)}${field('Job source',job.jobSource)}${field('Company website',job.companyWebsite,true)}${field('Job posting',job.link,true)}${field('Job description',job.jobDescription)}</div></div>
+      ${notesSection}
+      <div class="details-section"><h3>Recruiter</h3><div class="details-fields">${field('Name',job.recruiterName)}${field('Email',job.recruiterEmail)}${field('Phone',job.recruiterPhone)}${field('LinkedIn',job.recruiterLinkedIn,true)}</div></div>
+      <div class="details-section"><h3>Compensation &amp; availability</h3><div class="details-fields">${field('Expected salary',job.expectedSalary || job.salary)}${field('Offered salary',job.offeredSalary)}${field('Notice period',job.noticePeriod)}</div></div>
+      <div class="details-section"><div class="details-section-heading"><div><h3>Interview rounds</h3><p>Schedule each stage and capture feedback.</p></div><span class="details-count">${interviews.length}</span></div><div class="details-interviews">${interviewRows}</div>
+        <form id="details-interview-form" class="details-interview-form"><input type="hidden" name="interviewId" value=""/><label>Round name<input name="roundName" required maxlength="80" placeholder="e.g. Technical interview" /></label><label>Interview type<select name="type"><option>Recruiter screen</option><option>Phone</option><option>Video</option><option>Technical</option><option>Behavioral</option><option>On-site</option><option>Other</option></select></label><label>Date &amp; time<input name="dateTime" type="datetime-local" /></label><label>Result<select name="result"><option>Pending</option><option>Passed</option><option>Failed</option></select></label><label class="details-interview-form__wide">Feedback &amp; notes<textarea name="feedback" rows="3" maxlength="2000" placeholder="Interview feedback, topics, and next steps"></textarea></label><div class="details-interview-form__actions"><button type="button" data-interview-cancel class="details-secondary-action hidden">Cancel edit</button><button type="submit" class="details-primary-action">Save interview round</button></div></form>
+      </div>
+      <div class="details-section"><h3>Activity timeline</h3><ol class="details-timeline">${timeline}</ol></div>`;
+    modal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+  }
+
+  function closeApplicationDetails() {
+    const modal = document.getElementById('application-details-modal');
+    if (modal) modal.classList.add('hidden');
+    document.body.classList.remove('overflow-hidden');
+  }
+
   /**
    * Clears inline validation messages and error borders inside the job form.
    */
   function clearFormErrors() {
-    const errorFields = ['company', 'role', 'dateApplied', 'link'];
+    const errorFields = ['company', 'role', 'dateApplied', 'link', 'recruiterEmail', 'companyWebsite', 'recruiterLinkedIn'];
     errorFields.forEach(clearSingleFieldError);
   }
 
@@ -1057,6 +1106,10 @@ const TrackrUI = (() => {
       document.getElementById('job-dateApplied').value = jobToEdit.dateApplied;
       document.getElementById('job-status').value = jobToEdit.status;
       document.getElementById('job-notes').value = jobToEdit.notes;
+      ['recruiterName','recruiterEmail','recruiterPhone','recruiterLinkedIn','companyWebsite','companyLocation','jobDescription','jobSource','expectedSalary','offeredSalary','noticePeriod'].forEach((key) => {
+        const input = document.getElementById(`job-${key}`);
+        if (input) input.value = jobToEdit[key] || '';
+      });
     } else {
       titleEl.textContent = 'Add Job Application';
       submitBtn.textContent = 'Add Job';
@@ -1193,6 +1246,8 @@ const TrackrUI = (() => {
     closeCalendarEventModal,
     updateCalendarEventApplicationSummary,
     openJobModal,
+    renderApplicationDetails,
+    closeApplicationDetails,
     closeJobModal,
     showFormErrors,
     clearFormErrors,
