@@ -52,6 +52,9 @@
     <link rel="stylesheet" href="css/style.css?v=8" />
     <script src="js/storage.js?v=8" defer></script>
     <script src="js/ui.js?v=8" defer></script>
+    <script src="https://cdn.auth0.com/js/auth0-spa-js/2.0/auth0-spa-js.production.js" defer></script>
+    <script src="js/auth.js?v=1" defer></script>
+    <script src="js/api.js?v=1" defer></script>
     <script src="js/app.js?v=8" defer></script>
   </head>
 
@@ -955,6 +958,20 @@
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <!-- Account access; authentication is optional for local-only use. -->
+            <div class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between gap-4">
+              <div>
+                <h3 class="text-base font-semibold text-slate-900 dark:text-white">Account</h3>
+                <p id="auth-status" class="mt-1 text-sm text-slate-500 dark:text-slate-400" role="status" aria-live="polite">Checking sign-in options…</p>
+                <p id="auth-error" class="mt-2 text-sm text-rose-600 dark:text-rose-400 hidden" role="alert"></p>
+              </div>
+              <div class="flex flex-wrap gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" id="auth-login-btn" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" disabled>Log in</button>
+                <button type="button" id="auth-signup-btn" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" disabled>Sign up</button>
+                <button type="button" id="auth-logout-btn" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 hidden">Log out</button>
+              </div>
+            </div>
+
             <!-- Theme Setting Card -->
             <div
               class="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-2xl p-6 shadow-sm flex flex-col justify-between gap-4"

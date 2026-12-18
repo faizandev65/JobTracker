@@ -1,0 +1,22 @@
+{
+  "name": "jobtracker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "JobTracker frontend with an Express and MongoDB API foundation",
+  "engines": {
+    "node": ">=22 <26"
+  },
+  "scripts": {
+    "dev": "node server/dev.js",
+    "start": "node server/dev.js",
+    "test": "node --test",
+    "check": "node --check server/config.js && node --check server/database.js && node --check server/repositories/applications.js && node --check server/validation/applications.js && node --check server/app.js && node --check server/middleware/require-auth.js && node --check server/middleware/verify-auth0-token.js && node --check server/frontend.js && node --check server/dev.js && node --check js/auth.js && node --check js/api.js && node --check api/[...path].js"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "express": "^5.1.0",
+    "express-oauth2-jwt-bearer": "^1.11.0",
+    "helmet": "^8.1.0",
+    "mongodb": "^7.10.0"
+  }
+}
